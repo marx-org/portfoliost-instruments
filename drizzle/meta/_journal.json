@@ -85,6 +85,13 @@
       "when": 1792928107977,
       "tag": "0011_exclude_world_rows_for_us_symbols",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795985006931,
+      "tag": "0012_dividend_research_reviews",
+      "breakpoints": true
     }
   ]
 }

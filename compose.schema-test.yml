@@ -1,0 +1,52 @@
+# Isolated #62 schema smoke: no shared stack, host ports, production secrets or seeds.
+# NODE_AUTH_TOKEN is used only as a BuildKit secret for private package installation.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: instruments_test
+      POSTGRES_PASSWORD: instruments_test
+      POSTGRES_DB: instruments_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U instruments_test -d instruments_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  instruments:
+    build:
+      context: .
+      secrets:
+        - source: node_auth_token
+          target: NODE_AUTH_TOKEN
+    environment:
+      DATABASE_URL: postgres://instruments_test:instruments_test@postgres:5432/instruments_test
+      OTEL_SDK_DISABLED: "true"
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  schema-smoke:
+    build:
+      context: .
+      secrets:
+        - source: node_auth_token
+          target: NODE_AUTH_TOKEN
+    environment:
+      DATABASE_URL: postgres://instruments_test:instruments_test@postgres:5432/instruments_test
+    command: ["node", "scripts/schema-smoke.mjs"]
+    volumes:
+      - ./scripts/schema-smoke.mjs:/app/scripts/schema-smoke.mjs:ro
+    depends_on:
+      instruments: { condition: service_healthy }
+
+secrets:
+  node_auth_token:
+    environment: NODE_AUTH_TOKEN

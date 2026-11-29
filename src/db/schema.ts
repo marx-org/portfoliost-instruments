@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { char, date, index, integer, jsonb, numeric, pgSchema, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"
+import { char, check, date, foreignKey, index, integer, jsonb, numeric, pgSchema, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"
 
 export const instrumentsSchema = pgSchema("instruments")
 
@@ -416,4 +416,137 @@ export const dividendsFetchState = instrumentsSchema.table(
     lastStatus: text("last_status"),
   },
   (t) => [primaryKey({ columns: [t.symbol, t.scope] })],
+)
+
+/**
+ * Published authored dividend reviews (#62; pfire-dividend-v1.0).
+ *
+ * Append-only, not a live provider snapshot. Composite identity keeps different
+ * listings of the same issuer separate. Provider data remains in the existing
+ * fundamentals/dividends/price stores; frozenInputs records only the evidence
+ * used by this opinion. The custom journal migration forbids UPDATE/DELETE.
+ */
+export const dividendResearchReviews = instrumentsSchema.table(
+  "dividend_research_reviews",
+  {
+    /** Existing collision-safe exchange::ticker identity, never a bare issuer. */
+    listingKey: text("listing_key").notNull().references(() => tickerReference.listingKey),
+    /** Immutable author-supplied review id, scoped to this listing. */
+    reviewId: text("review_id").notNull(),
+    /** Positive publication version, unique within the listing. */
+    version: integer("version").notNull(),
+    /** Earlier review of the same listing; null for the first review. */
+    previousReviewId: text("previous_review_id"),
+    /** Bundle format version, distinct from the financial methodology version. */
+    schemaVersion: integer("schema_version").notNull(),
+    /** Frozen calculation/coverage/scoring rules used by this review. */
+    methodologyVersion: text("methodology_version").notNull(),
+    /** Author's publication instant in UTC, not a provider fetch timestamp. */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull(),
+    /** Named author attribution; no invented analyst or service recommendation. */
+    author: text("author").notNull(),
+    /** Source URLs/dates/permission attribution supplied with the publication. */
+    sources: jsonb("sources").$type<Record<string, unknown>[]>().notNull(),
+    /** Original section prose keyed by section; published EN/PL pairs validated by #63. */
+    sections: jsonb("sections").$type<Record<string, unknown>>().notNull(),
+    /** Frozen native inputs with period/currency/share/as-of/coverage provenance. */
+    frozenInputs: jsonb("frozen_inputs").$type<Record<string, unknown>>().notNull(),
+    /** Authored safety score 0..100; null means not reviewed, not zero risk. */
+    safetyScore: numeric("safety_score", { precision: 5, scale: 2 }),
+    /** Authored classification; not the algorithmic quality evidence label. */
+    safetyRating: text("safety_rating"),
+    /** Authored per-share fair value; null means no opinion, not worthless. */
+    fairValue: numeric("fair_value", { precision: 28, scale: 8 }),
+    /** Native ISO-4217 currency of fairValue; null only when no fair value exists. */
+    currency: char("currency", { length: 3 }),
+    /** Explicit authored valuation/share basis; required when fairValue exists. */
+    basis: text("basis"),
+    /** SHA-256 of canonical semantic bundle content, for identical-import checks. */
+    contentHash: char("content_hash", { length: 64 }).notNull(),
+    /** Database insertion timestamp; never substituted for reviewedAt. */
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.listingKey, t.reviewId] }),
+    uniqueIndex("dividend_reviews_listing_version_uidx").on(t.listingKey, t.version),
+    index("dividend_reviews_listing_date_idx").on(t.listingKey, t.reviewedAt.desc(), t.reviewId),
+    foreignKey({
+      name: "dividend_reviews_previous_fk",
+      columns: [t.listingKey, t.previousReviewId],
+      foreignColumns: [t.listingKey, t.reviewId],
+    }),
+    check("dividend_reviews_id_nonempty", sql`length(btrim(${t.reviewId})) > 0`),
+    check("dividend_reviews_positive_versions", sql`${t.version} > 0 and ${t.schemaVersion} > 0`),
+    check("dividend_reviews_author_nonempty", sql`length(btrim(${t.author})) > 0`),
+    check("dividend_reviews_methodology_nonempty", sql`length(btrim(${t.methodologyVersion})) > 0`),
+    check("dividend_reviews_not_self_previous", sql`${t.previousReviewId} is null or ${t.previousReviewId} <> ${t.reviewId}`),
+    check("dividend_reviews_sources_array", sql`jsonb_typeof(${t.sources}) = 'array' and jsonb_array_length(${t.sources}) > 0`),
+    check("dividend_reviews_sections_object", sql`jsonb_typeof(${t.sections}) = 'object'`),
+    check("dividend_reviews_inputs_object", sql`jsonb_typeof(${t.frozenInputs}) = 'object'`),
+    check("dividend_reviews_safety_bounds", sql`${t.safetyScore} is null or ${t.safetyScore} between 0 and 100`),
+    check("dividend_reviews_currency_code", sql`${t.currency} is null or ${t.currency} ~ '^[A-Z]{3}$'`),
+    check("dividend_reviews_fair_value_basis", sql`${t.fairValue} is null or (${t.currency} is not null and ${t.basis} is not null and length(btrim(${t.basis})) > 0 and ${t.fairValue} <> 'NaN'::numeric)`),
+    check("dividend_reviews_hash", sql`${t.contentHash} ~ '^[0-9a-f]{64}$'`),
+  ],
+)
+
+/**
+ * Immutable issuer analysis archive entries (#62), not a News dashboard.
+ * Optional composite review references cannot point at another listing's
+ * opinions. Entries are inserted explicitly by the validated #63 importer;
+ * no seed or authoring endpoint runs at boot.
+ */
+export const dividendResearchAnalysisEntries = instrumentsSchema.table(
+  "dividend_research_analysis_entries",
+  {
+    /** Exact listing identity, linked to the existing ticker reference. */
+    listingKey: text("listing_key").notNull().references(() => tickerReference.listingKey),
+    /** Immutable publication id, unique within the listing. */
+    entryId: text("entry_id").notNull(),
+    /** update, deep-dive, mention or note; used by archive filters. */
+    kind: text("kind").notNull(),
+    /** UTC publication instant, used with entryId for deterministic pagination. */
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    /** Current review reference; null for an independent mention/note. */
+    reviewId: text("review_id"),
+    /** Optional earlier review for an update; never a cross-listing reference. */
+    previousReviewId: text("previous_review_id"),
+    /** Original English title, present from first publication. */
+    titleEn: text("title_en").notNull(),
+    /** Original Polish title; no silent English fallback. */
+    titlePl: text("title_pl").notNull(),
+    /** Attributed English summary, plain text rather than executable markup. */
+    summaryEn: text("summary_en").notNull(),
+    /** Attributed Polish summary, published with the same entry version. */
+    summaryPl: text("summary_pl").notNull(),
+    /** Explicit source URL; null for original text without an external link. */
+    sourceUrl: text("source_url"),
+    /** Source dates, author and permission attribution retained at publication. */
+    provenance: jsonb("provenance").$type<Record<string, unknown>>().notNull(),
+    /** SHA-256 canonical semantic content hash; repeat import must match. */
+    contentHash: char("content_hash", { length: 64 }).notNull(),
+    /** Insertion time, independent from the authored publication date. */
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.listingKey, t.entryId] }),
+    index("dividend_analysis_listing_date_idx").on(t.listingKey, t.publishedAt.desc(), t.entryId),
+    index("dividend_analysis_listing_kind_date_idx").on(t.listingKey, t.kind, t.publishedAt.desc(), t.entryId),
+    foreignKey({
+      name: "dividend_analysis_review_fk",
+      columns: [t.listingKey, t.reviewId],
+      foreignColumns: [dividendResearchReviews.listingKey, dividendResearchReviews.reviewId],
+    }),
+    foreignKey({
+      name: "dividend_analysis_previous_fk",
+      columns: [t.listingKey, t.previousReviewId],
+      foreignColumns: [dividendResearchReviews.listingKey, dividendResearchReviews.reviewId],
+    }),
+    check("dividend_analysis_id_nonempty", sql`length(btrim(${t.entryId})) > 0`),
+    check("dividend_analysis_kind", sql`${t.kind} in ('update', 'deep-dive', 'mention', 'note')`),
+    check("dividend_analysis_bilingual", sql`length(btrim(${t.titleEn})) > 0 and length(btrim(${t.titlePl})) > 0 and length(btrim(${t.summaryEn})) > 0 and length(btrim(${t.summaryPl})) > 0`),
+    check("dividend_analysis_previous_requires_review", sql`${t.previousReviewId} is null or (${t.reviewId} is not null and ${t.previousReviewId} <> ${t.reviewId})`),
+    check("dividend_analysis_provenance_object", sql`jsonb_typeof(${t.provenance}) = 'object'`),
+    check("dividend_analysis_hash", sql`${t.contentHash} ~ '^[0-9a-f]{64}$'`),
+  ],
 )
