@@ -1,0 +1,10 @@
+# Layer only onto compose.schema-test.yml under its isolated project.
+# This mounts original test inputs; none are copied into the production image.
+services:
+  schema-smoke:
+    environment:
+      RESEARCH_IMPORT_ALLOW_TEST_FIXTURES: "true"
+    command: ["node", "test/integration/review-import-smoke.mjs"]
+    volumes:
+      - ./test/integration/review-import-smoke.mjs:/app/test/integration/review-import-smoke.mjs:ro
+      - ./test/fixtures/dividend-research/original-review-bundle.json:/app/test/fixtures/dividend-research/original-review-bundle.json:ro

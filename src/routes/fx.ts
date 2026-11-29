@@ -8,6 +8,7 @@ import { serviceOrUserMiddleware, userIdentityMiddleware, requireGroup } from ".
 import { getDb, type DB } from "../db/index.js"
 import { fxRates } from "../db/schema.js"
 import { distinctRateDatesBefore, ratesTableForDate } from "../db/fx-rates.js"
+import { availableCurrencyCodes } from "../services/currency-registry.js"
 import type { components } from "../generated/api-types.js"
 
 type CurrenciesResponse = components["schemas"]["CurrenciesResponse"]
@@ -39,13 +40,9 @@ const CURRENCIES_SCHEMA = z.object({
  * comes from the contracts catalog.
  */
 async function currenciesPayload(db: DB) {
-  const result = await db.execute(sql`select distinct currency from instruments.fx_rates order by currency`)
-  const list = (Array.isArray(result) ? result : (result as unknown as { rows: { currency: string }[] }).rows) as {
-    currency: string
-  }[]
-  const codes = new Set<string>(["EUR", ...list.map((r) => String(r.currency))])
+  const codes = await availableCurrencyCodes(db)
   return {
-    currencies: [...codes].map((code) => {
+    currencies: codes.map((code) => {
       const meta = CURRENCIES.find((c) => c.code === code)
       return {
         code,
