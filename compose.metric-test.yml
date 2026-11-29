@@ -1,0 +1,8 @@
+# Isolated numeric smoke on the real module image; original fixtures stay outside it.
+services:
+  schema-smoke:
+    command: ["node", "test/integration/metric-smoke.mjs"]
+    volumes:
+      - ./test/integration/metric-smoke.mjs:/app/test/integration/metric-smoke.mjs:ro
+      - ./test/integration/metric-fixture-inputs.mjs:/app/test/integration/metric-fixture-inputs.mjs:ro
+      - ./test/fixtures/dividend-research/metric-inputs.json:/app/test/fixtures/dividend-research/metric-inputs.json:ro
