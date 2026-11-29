@@ -1,0 +1,48 @@
+# Only for the isolated module persistence smoke; no production/shared stack.
+services:
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  cachest:
+    build:
+      context: .
+      secrets:
+        - source: node_auth_token
+          target: NODE_AUTH_TOKEN
+    command: ["node", "test/integration/dataset-upstream-fixture.mjs"]
+    volumes:
+      - ./test/integration/dataset-upstream-fixture.mjs:/app/test/integration/dataset-upstream-fixture.mjs:ro
+      - ./test/fixtures/dividend-research/dataset-inputs.json:/app/test/fixtures/dividend-research/dataset-inputs.json:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  cold-datasets:
+    build:
+      context: .
+      secrets:
+        - source: node_auth_token
+          target: NODE_AUTH_TOKEN
+    environment:
+      DATABASE_URL: postgres://instruments_test:instruments_test@postgres:5432/instruments_test
+      CACHEST_URL: http://cachest:8080
+    command: ["node", "test/integration/dataset-store-smoke.mjs", "cold"]
+    volumes:
+      - ./test/integration/dataset-store-smoke.mjs:/app/test/integration/dataset-store-smoke.mjs:ro
+      - ./test/fixtures/dividend-research/dataset-inputs.json:/app/test/fixtures/dividend-research/dataset-inputs.json:ro
+    depends_on:
+      instruments: { condition: service_healthy }
+      cachest: { condition: service_healthy }
+
+  warm-datasets:
+    extends:
+      service: cold-datasets
+    command: ["node", "test/integration/dataset-store-smoke.mjs", "warm"]

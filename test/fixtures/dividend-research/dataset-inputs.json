@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "source": "Original dataset tests; field names from the #300/#52 captures, never production data",
+  "symbol": "SERIESTEST",
+  "now": "2026-11-29T00:00:00Z",
+  "statements": {
+    "income": { "provider": "fmp", "rows": [
+      { "period_ending": "2025-06-30", "fiscal_year": 2025, "fiscal_period": "FY", "reported_currency": "USD", "filing_date": "2025-08-01", "total_revenue": 120, "diluted_earnings_per_share": 4, "weighted_average_diluted_shares_outstanding": 10 },
+      { "period_ending": "2024-06-30", "fiscal_year": 2024, "fiscal_period": "FY", "reported_currency": "USD", "filing_date": "2024-08-01", "total_revenue": 100, "diluted_earnings_per_share": 3, "weighted_average_diluted_shares_outstanding": 10 }
+    ] },
+    "balance": { "provider": "yfinance", "rows": [
+      { "period_ending": "2025-06-30", "total_common_equity": 100, "cash_and_cash_equivalents": 30, "long_term_debt": 20, "total_debt": 99, "ordinary_shares_number": 8 },
+      { "period_ending": "2024-06-30", "total_common_equity": 90, "cash_and_cash_equivalents": 25, "long_term_debt": 15, "total_debt": 80, "ordinary_shares_number": 9 }
+    ] },
+    "cash": { "provider": "fmp", "rows": [
+      { "period_ending": "2025-06-30", "fiscal_year": 2025, "fiscal_period": "FY", "reported_currency": "USD", "filing_date": "2025-08-01", "operating_cash_flow": 50, "capital_expenditure": -10, "free_cash_flow": 40, "net_dividends_paid": -12, "repurchase_of_common_equity": -8, "net_common_equity_issuance": 50 },
+      { "period_ending": "2024-06-30", "fiscal_year": 2024, "fiscal_period": "FY", "reported_currency": "USD", "filing_date": "2024-08-01", "operating_cash_flow": 40, "capital_expenditure": -10, "free_cash_flow": 30, "net_dividends_paid": -9, "repurchase_of_common_equity": -5, "net_common_equity_issuance": 25 }
+    ] }
+  },
+  "dividends": [
+    { "date": "2025-02-20", "payment_date": "2025-03-01", "declaration_date": "2025-02-01", "amount": "1", "currency": "USD", "type": "regular", "status": "paid", "published_at": "2025-03-01T00:00:00Z", "adjustment": "raw" },
+    { "date": "2025-08-20", "payment_date": "2025-09-01", "declaration_date": "2025-08-01", "amount": "2", "currency": "USD", "type": "regular", "status": "paid", "published_at": "2025-09-01T00:00:00Z", "adjustment": "raw" },
+    { "date": "2025-09-20", "payment_date": "2025-10-01", "declaration_date": "2025-09-01", "amount": "5", "currency": "USD", "type": "special", "status": "paid", "published_at": "2025-10-01T00:00:00Z", "adjustment": "raw" },
+    { "date": "2026-02-20", "payment_date": "2026-03-01", "amount": "3", "currency": "USD", "type": "regular", "status": "declared" },
+    { "date": "2027-02-20", "payment_date": "2027-03-01", "amount": null, "currency": "USD", "type": "regular", "status": "predicted" }
+  ]
+}
