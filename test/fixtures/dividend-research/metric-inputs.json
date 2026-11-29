@@ -1,0 +1,29 @@
+{
+  "synthetic": true,
+  "source": "Original metric fixtures; independent pfire-dividend-v1.0 examples, never production defaults",
+  "asOf": "2026-11-29T00:00:00Z",
+  "knownAt": "2026-01-01T00:00:00Z",
+  "years": [2020, 2021, 2022, 2023, 2024, 2025],
+  "dps": [1, 1.1, 1.21, 1.331, 1.4641, 1.61051],
+  "revenue": [100, 110, 121, 133.1, 146.41, 161.051],
+  "eps": [2, 2.2, 2.42, 2.662, 2.9282, 3.22102],
+  "price": 20,
+  "paidTtmDps": 2,
+  "financial": {
+    "cashDividends": 20,
+    "paidPeriodDps": 2,
+    "fcf": 40,
+    "eps": 4,
+    "fcfPerShare": 4,
+    "salesPerShare": 10,
+    "ebit": 30,
+    "openingAssets": 250,
+    "openingLiabilities": 70,
+    "closingAssets": 300,
+    "closingLiabilities": 80,
+    "interestDebt": 20,
+    "cash": 30,
+    "ebitda": 10
+  },
+  "forward": { "dps": 1, "eps": 2, "fcfPerShare": 2.5 }
+}

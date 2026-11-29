@@ -5,8 +5,9 @@ import type { DB } from "../db/index.js"
 import { curatedListingOverrides, dividendResearchAnalysisEntries as entries, dividendResearchReviews as reviews, exchangeReference, fundamentalsMetrics, tickerReference } from "../db/schema.js"
 import { toReferenceSearchResponse } from "../adapters/translate.js"
 import { availableCurrencyCodes } from "./currency-registry.js"
+import { DIVIDEND_METHODOLOGY } from "./dividend-research-methodology.js"
 
-export const DIVIDEND_METHODOLOGY = "pfire-dividend-v1.0"
+export { DIVIDEND_METHODOLOGY } from "./dividend-research-methodology.js"
 export class ReviewBundleError extends Error {
   constructor(public readonly code: string, message: string) { super(message); this.name = "ReviewBundleError" }
 }
