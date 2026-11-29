@@ -1,0 +1,14 @@
+{
+  "synthetic": true,
+  "methodologyVersion": "pfire-dividend-v1.0",
+  "source": "Independent literal #299 worked examples, never production defaults",
+  "asOf": "2026-11-30T00:00:00Z",
+  "cases": [
+    { "id": "ddm-flat-5-years", "model": "ddm", "perShareBaseline": 2, "horizon": 5, "stageGrowth": 0, "discountRate": 10, "terminalMode": "growth", "terminalGrowth": 0, "expected": { "intrinsicValue": 20, "presentValueFlows": 7.5815735388169, "presentValueTerminal": 12.4184264611831, "terminalValueAtHorizon": 20 } },
+    { "id": "ddm-horizon-invariance", "model": "ddm", "perShareBaseline": 2, "horizon": 1, "stageGrowth": 0, "discountRate": 10, "terminalMode": "growth", "terminalGrowth": 0, "expected": { "intrinsicValue": 20, "presentValueFlows": 1.818181818181818, "presentValueTerminal": 18.18181818181818, "terminalValueAtHorizon": 20 } },
+    { "id": "dcf-two-year-multiple", "model": "dcf", "perShareBaseline": 10, "horizon": 2, "stageGrowth": 0, "discountRate": 10, "terminalMode": "multiple", "terminalMultiple": 8, "expected": { "intrinsicValue": 83.4710743801653, "presentValueFlows": 17.3553719008264, "presentValueTerminal": 66.1157024793388, "terminalValueAtHorizon": 80 } },
+    { "id": "dcf-two-year-perpetuity", "model": "dcf", "perShareBaseline": 10, "horizon": 2, "stageGrowth": 0, "discountRate": 10, "terminalMode": "growth", "terminalGrowth": 0, "expected": { "intrinsicValue": 100, "presentValueFlows": 17.3553719008264, "presentValueTerminal": 82.6446280991735, "terminalValueAtHorizon": 100 } },
+    { "id": "dcf-equivalent-ten-times-exit", "model": "dcf", "perShareBaseline": 10, "horizon": 2, "stageGrowth": 0, "discountRate": 10, "terminalMode": "multiple", "terminalMultiple": 10, "expected": { "intrinsicValue": 100, "presentValueFlows": 17.3553719008264, "presentValueTerminal": 82.6446280991735, "terminalValueAtHorizon": 100 } },
+    { "id": "dcf-variable-discount-vector", "model": "dcf", "perShareBaseline": 10, "horizon": 2, "stageGrowth": 0, "discountRate": [10, 20], "terminalMode": "multiple", "terminalMultiple": 8, "expected": { "intrinsicValue": 77.2727272727273, "presentValueFlows": 16.6666666666667, "presentValueTerminal": 60.6060606060606, "terminalValueAtHorizon": 80 } }
+  ]
+}

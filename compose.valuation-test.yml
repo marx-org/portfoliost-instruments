@@ -1,0 +1,7 @@
+# Isolated pure-engine smoke; fixtures mounted outside the production image.
+services:
+  schema-smoke:
+    command: ["node", "test/integration/valuation-smoke.mjs"]
+    volumes:
+      - ./test/integration/valuation-smoke.mjs:/app/test/integration/valuation-smoke.mjs:ro
+      - ./test/fixtures/dividend-research/valuation-goldens.json:/app/test/fixtures/dividend-research/valuation-goldens.json:ro

@@ -11,6 +11,7 @@
     "test:review-import": "docker compose -p pfire-instruments-review-test -f compose.schema-test.yml -f compose.review-import-test.yml up --build --abort-on-container-exit --exit-code-from schema-smoke",
     "test:datasets": "node scripts/test-dataset-store.mjs",
     "test:metrics": "docker compose -p pfire-instruments-metric-test -f compose.schema-test.yml -f compose.metric-test.yml up --build --abort-on-container-exit --exit-code-from schema-smoke",
+    "test:valuation": "docker compose -p pfire-instruments-valuation-test -f compose.schema-test.yml -f compose.valuation-test.yml up --build --abort-on-container-exit --exit-code-from schema-smoke",
     "research:import": "node dist/scripts/dividend-research-import.js",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
