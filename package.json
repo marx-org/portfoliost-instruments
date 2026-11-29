@@ -9,6 +9,7 @@
     "test": "vitest run",
     "test:schema": "docker compose -p pfire-instruments-schema-test -f compose.schema-test.yml up --build --abort-on-container-exit --exit-code-from schema-smoke",
     "test:review-import": "docker compose -p pfire-instruments-review-test -f compose.schema-test.yml -f compose.review-import-test.yml up --build --abort-on-container-exit --exit-code-from schema-smoke",
+    "test:datasets": "node scripts/test-dataset-store.mjs",
     "research:import": "node dist/scripts/dividend-research-import.js",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
