@@ -2,9 +2,10 @@
 
 Schema step [instruments#62](https://github.com/marx-org/portfoliost-instruments/issues/62)
 implements the storage boundary from accepted
-[pfire-dividend-v1.0](../../pfire-docs/docs/proposals/dividend-research-methodology.md).
-Import/read services belong to #63; endpoints belong to #68. This step adds no
-provider calls, fixture seeds, production content or HTTP authoring surface.
+[pfire-dividend-v1.0](https://github.com/marx-org/pfire-docs/blob/main/docs/proposals/dividend-research-methodology.md).
+The explicit import/read service is implemented by #63; endpoints belong to #68.
+Neither step adds provider calls, boot seeds, production content or an HTTP
+authoring surface.
 
 ## Ownership and identity
 
@@ -65,3 +66,60 @@ docker compose -p pfire-instruments-schema-test -f compose.schema-test.yml down
 
 No production migration rollout or original review import is performed by this
 test. Both remain owner-gated in the feature's final rollout.
+
+## Operator import and reads (#63)
+
+`src/services/dividend-research-reviews.ts` owns `validateBundle`,
+`importReviewBundle`, `getLatestReview`, `getReview` and `listAnalysis`.
+`src/scripts/dividend-research-import.ts` is the explicit operator CLI:
+
+```sh
+npm run build
+npm run research:import -- --file /path/to/original-review.json --dry-run
+```
+
+Omitting `--dry-run` applies the validated bundle in one bounded transaction.
+**Production apply requires owner-supplied original content and explicit
+approval.** There is no automatic import, URL fetch, cron, editor or portfolio
+write. The CLI accepts a regular UTF-8 JSON file of at most 1 MiB and fails
+closed on malformed or conflicting input without printing DB credentials.
+
+The version-1 CLI bundle has `schemaVersion`, `methodologyVersion`, exact
+`listingKey`, optional synthetic marker, nullable `review` and bounded `analysis`
+array. This is an operator format, not a duplicate HTTP response type. Review
+fields include immutable id/version/prior id, UTC publication date/author,
+dated permission-bearing citations, original EN/PL sections, frozen native
+period/share/coverage inputs and optional authored safety/fair-value opinions.
+Archive title/summary are always EN/PL; every linked source needs its citation.
+
+Validation refuses unsupported versions, unknown listing/registry currency,
+contradictory stored native listing currency, non-finite/out-of-bound opinions,
+missing translations, executable markup/unsafe URL schemes/URL credentials,
+future sources, incompatible basis and cross-listing/future review references.
+The registry is shared with `/api/currencies`; imports do not walk providers.
+
+Canonical semantic hashes sort object keys without changing text or array order.
+Repeat identical content is a no-op; changed same-id/version content is refused.
+Adding archive publications cannot alter an existing review hash. Every proposed
+entry is validated before writes; transaction/statement/lock bounds and database
+constraints preserve atomicity under conflicts.
+
+Archive reads use date-descending/id-ascending order. Opaque cursors carry that
+boundary and are validated against the exact listing/kind; pagination cannot
+read another listing's publications by supplying its cursor.
+
+Original **synthetic test fixtures** live under `test/fixtures/`, outside the
+module image. They are rejected by normal imports. The test CLI additionally
+requires both `--allow-test-fixture` and the explicit
+`RESEARCH_IMPORT_ALLOW_TEST_FIXTURES=true` permission; never enable this for
+production. PGlite tests and the isolated real-CLI smoke prove dry-run, apply,
+repeat no-op, immutable refusal and Polish read-back:
+
+```sh
+NODE_AUTH_TOKEN="$(gh auth token)" npm run test:review-import
+docker compose -p pfire-instruments-review-test -f compose.schema-test.yml -f compose.review-import-test.yml down
+```
+
+This smoke writes only test prerequisite facts and original test review content
+to its own tmpfs database; it has no shared-stack ports or production credentials.
+No fixture import runs in the production boot path.

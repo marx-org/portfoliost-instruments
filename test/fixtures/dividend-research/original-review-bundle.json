@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "methodologyVersion": "pfire-dividend-v1.0",
+  "listingKey": "NYSE::REVIEWTEST",
+  "synthetic": true,
+  "review": {
+    "reviewId": "review-1",
+    "version": 1,
+    "previousReviewId": null,
+    "reviewedAt": "2026-01-10T00:00:00Z",
+    "author": "Original local test author",
+    "sources": [{
+      "url": "https://example.com/test-filing",
+      "label": "Original local fixture",
+      "publishedAt": "2026-01-01T00:00:00Z",
+      "permission": "Original test content; never production"
+    }],
+    "sections": {
+      "thesis": { "en": "Original test thesis, not investment advice.", "pl": "Oryginalna teza testowa, nie porada inwestycyjna." },
+      "conclusion": { "en": "Local test conclusion.", "pl": "Lokalny wniosek testowy." }
+    },
+    "frozenInputs": {
+      "asOf": "2026-01-05T00:00:00Z",
+      "currency": "USD",
+      "period": { "start": "2025-01-01", "end": "2025-12-31", "label": "FY2025 fixture" },
+      "shareBasis": "10 diluted shares, split-compatible local fixture",
+      "coverage": "partial",
+      "values": { "revenue": 100, "eps": 2 },
+      "scoreComponents": [{ "name": "Authored test component", "score": 70, "weight": 1 }]
+    },
+    "safetyScore": 70,
+    "safetyRating": "Original test opinion",
+    "fairValue": 20,
+    "currency": "USD",
+    "basis": "TTM diluted share basis (fixture)"
+  },
+  "analysis": [{
+    "entryId": "entry-1",
+    "kind": "note",
+    "publishedAt": "2026-01-11T00:00:00Z",
+    "reviewId": "review-1",
+    "previousReviewId": null,
+    "title": { "en": "Original local note", "pl": "Oryginalna lokalna notatka" },
+    "summary": { "en": "Original test summary.", "pl": "Oryginalne podsumowanie testowe." },
+    "sourceUrl": "https://example.com/test-filing",
+    "provenance": {
+      "author": "Original local test author",
+      "permission": "Original test content; never production",
+      "sources": [{ "url": "https://example.com/test-filing", "label": "Original local fixture", "publishedAt": "2026-01-01T00:00:00Z", "permission": "Original test content; never production" }]
+    }
+  }]
+}
