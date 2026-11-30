@@ -21,6 +21,7 @@ import {
   venueFreeSymbol,
   cryptoPairFor,
 } from "../adapters/symbol.js"
+import { registerDividendResearchRoutes } from "./dividend-research.js"
 import { getExchangeBySuffix } from "../db/tickerref-queries.js"
 import { searchTickerReference } from "../db/tickerref-queries.js"
 import { assetTypeForSymbol, normalizeAssetType } from "../db/tickerref-queries.js"
@@ -1207,6 +1208,7 @@ export function createInstrumentsRoutes() {
       }
     },
   )
+  registerDividendResearchRoutes(instruments)
   return instruments
 }
 

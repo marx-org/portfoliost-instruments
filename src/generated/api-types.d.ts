@@ -722,6 +722,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/instruments/{symbol}/dividend-research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Instrument symbol, e.g. AAPL or AAPL.US */
+                symbol: components["parameters"]["symbol"];
+            };
+            cookie?: never;
+        };
+        /** Dividend research card (review-aware) */
+        get: operations["getDividendResearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instruments/{symbol}/dividend-research/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Instrument symbol, e.g. AAPL or AAPL.US */
+                symbol: components["parameters"]["symbol"];
+            };
+            cookie?: never;
+        };
+        /** Dividend research analysis archive (cursor paginated) */
+        get: operations["getDividendResearchAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instruments/{symbol}/dividend-research/valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Instrument symbol, e.g. AAPL or AAPL.US */
+                symbol: components["parameters"]["symbol"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Original DCF/DDM/earnings/P-E/P-S scenario result (ephemeral) */
+        post: operations["calculateDividendValuation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/instruments/{symbol}/calendar": {
         parameters: {
             query?: never;
@@ -1069,6 +1129,92 @@ export interface paths {
         /** All transactions across portfolios */
         get: operations["getAllTransactions"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/charting/income": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Received income dataset (dividends/interest/options) for the chart scope */
+        get: operations["getChartIncome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/charting/allocation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Allocation proportions in comparable market value */
+        get: operations["getChartAllocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/charting/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Valuation, capital and cumulative income overlays with quarterly returns */
+        get: operations["getChartPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/charting/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Broker cash balances through time and annual net external contributions */
+        get: operations["getChartCash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/charting/stock-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's fixed stock-category assignments */
+        get: operations["getStockChartCategories"];
+        /** Create or update one stock-category assignment */
+        put: operations["setStockChartCategory"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1482,6 +1628,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portfolios/{id}/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["portfolioId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an instrument to another portfolio (in kind, no cash)
+         * @description The interactive counterpart of an import `TRANSFER_OUT` row. The quantity is drawn FIFO from the source portfolio's open lots for that symbol, producing one `TRANSFER_OUT` row per lot at that lot's own price and a matching `TRANSFER_IN` in the receiving portfolio. No cash moves, no realised P/L is booked, and the movement is not an external flow for return metrics.
+         */
+        post: operations["transferPosition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portfolios/{id}/cash": {
         parameters: {
             query?: never;
@@ -1590,6 +1758,63 @@ export interface paths {
         put?: never;
         /** Transfer cash between portfolios */
         post: operations["transferCash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/{id}/cash/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["portfolioId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record broker interest credited or charged on the account */
+        post: operations["addInterestCash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/{id}/cash/fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["portfolioId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an account charge that belongs to no transaction */
+        post: operations["addFeeCash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/{id}/cash/conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["portfolioId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a currency conversion, or a balance correction when both legs are the same currency */
+        post: operations["addConversionCash"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2964,6 +3189,184 @@ export interface components {
                 notes?: string | null;
             }[];
         };
+        /**
+         * @description Availability of one dividend-research section. `partial` means some fields are present and others are not; `unavailable` means the section has no data; `not_applicable` means it does not apply to this instrument (e.g. a non-payer's dividend policy).
+         * @enum {string}
+         */
+        DividendSectionStatus: "available" | "partial" | "unavailable" | "not_applicable";
+        /** @description Where a value came from and when. `asOf` is the data date, `fetchedAt` the retrieval time, `reviewedAt` the authored review time; all are explicit so staleness is measured, never promised. */
+        DividendProvenance: {
+            sourceUrl?: string | null;
+            sourceLabel?: string | null;
+            methodologyVersion?: string | null;
+            /** Format: date-time */
+            asOf?: string | null;
+            /** Format: date-time */
+            fetchedAt?: string | null;
+            /** Format: date-time */
+            reviewedAt?: string | null;
+        };
+        /** @description An immutable, authored review. `id` is stable so a new filing never silently rewrites it. Section prose is per-locale; a missing locale is null (explicitly unavailable), never a fallback to the other language. */
+        DividendReview: {
+            id: string;
+            /** Format: date */
+            date?: string;
+            author?: string;
+            methodology?: string;
+            /** @enum {string} */
+            basis?: "TTM" | "forward";
+            methodologyVersion?: string;
+            sections?: {
+                [key: string]: {
+                    en?: string | null;
+                    pl?: string | null;
+                    sourceUrl?: string | null;
+                };
+            };
+        };
+        /** @description Period, currency and FX basis a dataset is expressed in. */
+        DividendCoverage: {
+            period?: string | null;
+            currency?: string | null;
+            currencySource?: components["schemas"]["CurrencySource"];
+            /** Format: date-time */
+            fxAsOf?: string | null;
+            fromYear?: number | null;
+            toYear?: number | null;
+            incompleteYear?: number | null;
+        };
+        DividendChartSeries: {
+            key: string;
+            label?: string;
+            /** @enum {string} */
+            unit: "money" | "percent" | "count";
+            data: (number | null)[];
+        };
+        DividendChart: {
+            id: string;
+            title?: string;
+            /** @enum {string} */
+            unit?: "money" | "percent" | "count";
+            categories: string[];
+            series: components["schemas"]["DividendChartSeries"][];
+            note?: string | null;
+        };
+        DividendKeyFigure: {
+            label: string;
+            value?: number | null;
+            unit?: string | null;
+            status: components["schemas"]["DividendSectionStatus"];
+        };
+        /** @description Analyst fair value, market price and multiples, kept separate from the authored safety/quality signal so an Overvalued conclusion and an Undervalued Weiss signal never overwrite each other. */
+        DividendValuationEvidence: {
+            analystFairValue?: number | null;
+            price?: number | null;
+            currency?: string | null;
+            pe?: number | null;
+            forwardPe?: number | null;
+            priceFcf?: number | null;
+            chowder?: number | null;
+            conclusion?: string | null;
+            safetyRating?: string | null;
+            safetyExplanation?: string | null;
+            qualityScore?: {
+                overall?: number | null;
+                components?: {
+                    label?: string;
+                    value?: number;
+                }[];
+            } | null;
+        };
+        /** @description The dividend-research card for one listing. `synthetic` is true only when the mock serves original virtual data; a production response never sets it. A missing review is an absent `review`, not a fabricated one. */
+        DividendResearchData: {
+            symbol: string;
+            listing?: string | null;
+            synthetic?: boolean;
+            sections?: {
+                key: string;
+                status: components["schemas"]["DividendSectionStatus"];
+            }[];
+            review?: components["schemas"]["DividendReview"];
+            coverage?: components["schemas"]["DividendCoverage"];
+            keyFigures?: components["schemas"]["DividendKeyFigure"][];
+            charts?: components["schemas"]["DividendChart"][];
+            valuation?: components["schemas"]["DividendValuationEvidence"];
+            provenance?: components["schemas"]["DividendProvenance"];
+        };
+        DividendResearchAnalysisItem: {
+            id: string;
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            kind: "update" | "deep-dive" | "mention" | "note";
+            title: string;
+            sourceUrl?: string | null;
+            reviewVersion?: string | null;
+        };
+        DividendResearchAnalysisPage: {
+            items: components["schemas"]["DividendResearchAnalysisItem"][];
+            nextCursor?: string | null;
+            total?: number | null;
+        };
+        DividendForecastYear: {
+            year: number;
+            /** @enum {string} */
+            source: "actual" | "analyst" | "model" | "user-override";
+            revenue?: number | null;
+            netIncome?: number | null;
+            eps?: number | null;
+            margin?: number | null;
+        };
+        /** @description A source-labelled min/max multiple preset. `consensus` is never invented: when no consensus exists the preset is absent. */
+        DividendMultiplePreset: {
+            /** @enum {string} */
+            source: "historical" | "consensus" | "custom";
+            label?: string;
+            min?: number | null;
+            max?: number | null;
+            /** Format: date-time */
+            asOf?: string | null;
+        };
+        /** @description A read-only, ephemeral scenario request. The five models are distinct: cash-flow DCF, DDM, discounted-earnings proxy, earnings P/E and revenue P/S. `basis` is TTM, forward or revenue. No persistence. */
+        DividendValuationRequest: {
+            /** @enum {string} */
+            model: "dcf" | "ddm" | "earnings" | "pe" | "ps";
+            /** @enum {string} */
+            basis: "TTM" | "forward" | "revenue";
+            /** @enum {string} */
+            scenario: "optimistic" | "base" | "pessimistic";
+            perShareBaseline?: number;
+            horizon?: number;
+            stageGrowth?: number;
+            discountRate?: number;
+            /** @enum {string} */
+            terminalMode?: "multiple" | "growth";
+            terminalMultiple?: number | null;
+            terminalGrowth?: number | null;
+            presets?: components["schemas"]["DividendMultiplePreset"][];
+            forecast?: components["schemas"]["DividendForecastYear"][];
+        };
+        /** @description The independent model output. `upside` uses (value − price)/price and `marginOfSafety` uses (value − price)/value — different denominators, never interchanged. `cagr` is model price appreciation, not a dividend-inclusive total return. */
+        DividendValuationResult: {
+            /** @enum {string} */
+            model: "dcf" | "ddm" | "earnings" | "pe" | "ps";
+            /** @enum {string} */
+            scenario: "optimistic" | "base" | "pessimistic";
+            price?: number | null;
+            cagr?: number | null;
+            upside?: number | null;
+            marginOfSafety?: number | null;
+            presentValue?: number | null;
+            terminalValue?: number | null;
+            perShare?: number | null;
+            shareCount?: number | null;
+            components?: {
+                label?: string;
+                value?: number | null;
+            }[];
+            errors?: string[];
+            provenance?: components["schemas"]["DividendProvenance"];
+        };
         CalendarData: {
             currency?: string;
             earnings?: components["schemas"]["CalendarEarningsItem"][];
@@ -3189,6 +3592,287 @@ export interface components {
             weight?: number;
             currency?: string;
         };
+        /** @description Resolved chart scope. `accountIds` are real portfolio IDs and `labelIds` are position-label IDs combined with OR. Empty arrays mean All. Never silently broadened by invalid or foreign IDs. */
+        ChartScope: {
+            accountIds: string[];
+            labelIds: string[];
+            currency: string;
+            /** Format: date */
+            from?: string | null;
+            /** Format: date */
+            to?: string | null;
+            /** @description Virtual portfolios resolved to their underlying real positions; never counted as extra capital on top of the real accounts. */
+            virtualAccountIds?: string[];
+            /** @description Benchmark symbols to mirror into (e.g. SPY, QQQ). Empty/absent = none. */
+            benchmarks?: string[];
+        };
+        ChartMissingCoverage: {
+            /** @description Machine-readable reason code */
+            reason: string;
+            detail?: string | null;
+            symbols?: string[];
+        };
+        /** @description Every dataset declares generation, as-of and completeness so the UI can distinguish partial/current-period, stale and empty results instead of inventing zeroes. */
+        ChartCoverage: {
+            generation: number;
+            /** Format: date-time */
+            asOf: string;
+            /** @enum {string} */
+            status: "complete" | "partial" | "stale" | "pending" | "empty";
+            partial?: boolean;
+            /** @description Current year/quarter bucket is incomplete */
+            currentPeriod?: boolean;
+            stale?: boolean;
+            missing?: components["schemas"]["ChartMissingCoverage"][];
+        };
+        /**
+         * @description Fixed dividend-style stock categories (screenshot 8). Absence of an assignment means `not_classified`; no automatic yield/growth classifier.
+         * @enum {string}
+         */
+        StockChartCategory: "balanced" | "high_yield" | "high_growth" | "very_high_growth" | "not_classified";
+        /** @description One user-owned assignment per stock across lots/accounts, keyed by owner plus STOCK instrument identity (symbol and instrument currency). Option contracts never inherit a stock's category by ticker collision. */
+        StockChartCategoryAssignment: {
+            symbol: string;
+            instrumentCurrency: string;
+            name?: string | null;
+            category: components["schemas"]["StockChartCategory"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StockChartCategoryUpdate: {
+            symbol: string;
+            instrumentCurrency: string;
+            category: components["schemas"]["StockChartCategory"];
+        };
+        ChartIncomePoint: {
+            /** @description Bucket label: YYYY-MM, YYYY or YYYY-Qn */
+            period: string;
+            /** @description Received dividend income in the dataset currency */
+            dividends?: number;
+            interest?: number;
+            /** @description Option premium / realized option P/L */
+            options?: number;
+            total: number;
+            partial?: boolean;
+        };
+        ChartIncomeCumulativePoint: {
+            /** Format: date */
+            date: string;
+            dividends?: number;
+            interest?: number;
+            options?: number;
+            total: number;
+            /** @description Pre-window cumulative value at the first visible point */
+            openingBalance?: number;
+        };
+        ChartIncomeAnnualPoint: {
+            year: number;
+            dividends?: number;
+            interest?: number;
+            options?: number;
+            total: number;
+            priorYearTotal?: number | null;
+            /** @description Undefined (null) when the prior-year denominator is zero or missing */
+            yoyChangePercent?: number | null;
+        };
+        ChartIncomeQuarterPoint: {
+            /** @description YYYY-Qn */
+            quarter: string;
+            dividends?: number;
+            interest?: number;
+            options?: number;
+            total: number;
+            priorYearQuarterTotal?: number | null;
+            yoyChangePercent?: number | null;
+        };
+        ChartIncomeAveragePoint: {
+            year: number;
+            /** @enum {string} */
+            basis?: "days" | "months";
+            /** @description 365 or 12 (calendar-year equivalent, not elapsed-day/month average) */
+            divisor: number;
+            amount: number;
+            partial?: boolean;
+        };
+        ChartPayerCoverageMonth: {
+            year: number;
+            month: number;
+            /** @description Distinct currently-held stocks with known payment dates in the month */
+            count: number;
+            /** @description Tickers of the distinct payers counted in the month, sorted */
+            symbols?: string[];
+            partial?: boolean;
+        };
+        ChartIncomeData: {
+            currency: string;
+            scope: components["schemas"]["ChartScope"];
+            coverage: components["schemas"]["ChartCoverage"];
+            monthly?: components["schemas"]["ChartIncomePoint"][];
+            cumulative?: components["schemas"]["ChartIncomeCumulativePoint"][];
+            annual?: components["schemas"]["ChartIncomeAnnualPoint"][];
+            quarterly?: components["schemas"]["ChartIncomeQuarterPoint"][];
+            dailyAverageByYear?: components["schemas"]["ChartIncomeAveragePoint"][];
+            monthlyAverageByYear?: components["schemas"]["ChartIncomeAveragePoint"][];
+            payerCoverage?: components["schemas"]["ChartPayerCoverageMonth"][];
+        };
+        ChartAllocationSlice: {
+            key: string;
+            label?: string;
+            /** @description Comparable value in the dataset currency */
+            value: number;
+            percent?: number | null;
+            sourceCurrency?: string | null;
+            sourceValue?: number | null;
+            /** @description Classification is unknown/exposed rather than silently zeroed */
+            unknown?: boolean;
+        };
+        /** @description Remaining cost basis against current market value for one label group. Label groups are independent (a holding may carry several labels), so the rows are not a partition and their sum is not a portfolio total. */
+        ChartCostValuePoint: {
+            /** @description Label id */
+            key: string;
+            label: string;
+            /** @description Remaining cost basis in the dataset currency */
+            costBasis: number;
+            /** @description Current market value in the dataset currency */
+            value: number;
+            percentCost?: number | null;
+            percentValue?: number | null;
+            /** @description A cost basis or value is unknown rather than silently zeroed */
+            unknown?: boolean;
+        };
+        ChartAllocationData: {
+            currency: string;
+            scope: components["schemas"]["ChartScope"];
+            coverage: components["schemas"]["ChartCoverage"];
+            byCurrency?: components["schemas"]["ChartAllocationSlice"][];
+            byAssetType?: components["schemas"]["ChartAllocationSlice"][];
+            bySector?: components["schemas"]["ChartAllocationSlice"][];
+            byCategory?: components["schemas"]["ChartAllocationSlice"][];
+            byLabel?: components["schemas"]["ChartAllocationSlice"][];
+            byCostBasis?: components["schemas"]["ChartCostValuePoint"][];
+            /** @description Current holdings composition by instrument identity (not raw ticker only). */
+            positions?: components["schemas"]["ChartAllocationSlice"][];
+        };
+        ChartPerformancePoint: {
+            /** Format: date */
+            date: string;
+            value: number;
+            /** @description Cumulative net external contributions */
+            invested?: number | null;
+            capitalBasis?: number | null;
+            cumulativeIncome?: number | null;
+            cumulativeOptions?: number | null;
+            unpricedValue?: number | null;
+            carriedValue?: number | null;
+            twr?: number | null;
+            mwr?: number | null;
+            simple?: number | null;
+        };
+        ChartQuarterlyReturnPoint: {
+            /** @description YYYY-Qn */
+            quarter: string;
+            endingValue: number;
+            cumulativeNetContributions?: number;
+            /** @description Index-chained time-weighted return */
+            twr?: number | null;
+            /** @description 100 * ((Vq - Cq) - (Vprev - Cprev)) / Vq; null when the denominator is zero or unknown */
+            netGainChange?: number | null;
+            partial?: boolean;
+        };
+        ChartScatterPoint: {
+            /** @description Canonical instrument identity (asset type + symbol + instrument currency) */
+            symbol: string;
+            name?: string | null;
+            assetType?: string | null;
+            /** @description Account names holding this identity */
+            accounts?: string[];
+            marketValue: number;
+            /** @description Realized + unrealized + received dividends under existing P/L rules */
+            totalProfit: number;
+            realized?: number | null;
+            unrealized?: number | null;
+            dividends?: number | null;
+        };
+        ChartPerformanceData: {
+            currency: string;
+            scope: components["schemas"]["ChartScope"];
+            coverage: components["schemas"]["ChartCoverage"];
+            series?: components["schemas"]["ChartPerformancePoint"][];
+            quarterly?: components["schemas"]["ChartQuarterlyReturnPoint"][];
+            scatter?: components["schemas"]["ChartScatterPoint"][];
+            benchmarks?: components["schemas"]["ChartBenchmarkSeries"][];
+        };
+        ChartBenchmarkPoint: {
+            /** Format: date */
+            date: string;
+            value: number;
+        };
+        ChartBenchmarkSeries: {
+            symbol: string;
+            name: string;
+            absoluteTimeSeries: components["schemas"]["ChartBenchmarkPoint"][];
+            timeSeries?: components["schemas"]["ChartBenchmarkPoint"][];
+            returnPercent?: number | null;
+            volatility?: number | null;
+        };
+        ChartCashPoint: {
+            /** Format: date */
+            date: string;
+            balance: number;
+        };
+        /** @description One cash-balance line (per real account, or the combined total). */
+        ChartCashSeries: {
+            /** @description Account id */
+            key: string;
+            label: string;
+            points: components["schemas"]["ChartCashPoint"][];
+        };
+        /** @description Cumulative external owner funding as of a date, measured from the first recorded funding event. */
+        ChartContributionSeriesPoint: {
+            /** Format: date */
+            date: string;
+            /** @description Running cumulative net owner funding (deposits minus withdrawals) in the chart display currency. */
+            net: number;
+            /** @description Running cumulative deposits in the chart display currency. */
+            contributions?: number;
+            /** @description Running cumulative withdrawals as a positive magnitude in the chart display currency. */
+            withdrawals?: number;
+            /** @description True when at least one event amount could not be converted into the display currency; the running totals are then a partial sum. */
+            unknown?: boolean;
+        };
+        /** @description One cumulative-contributions line (per real account, or the combined total). */
+        ChartContributionSeries: {
+            /** @description Account id */
+            key: string;
+            label: string;
+            points: components["schemas"]["ChartContributionSeriesPoint"][];
+        };
+        ChartContributionPoint: {
+            year: number;
+            /** @description Owner deposits in the chart display currency. */
+            contributions?: number;
+            /** @description Owner withdrawals as a positive magnitude in the chart display currency. */
+            withdrawals?: number;
+            /** @description Signed net external owner funding: contributions minus withdrawals. */
+            net: number;
+            /** @description Signed net cash/in-kind transfer legs in the selected scope. Internal pairs cancel; a transfer crossing the selected account boundary remains visible here rather than being counted as owner funding. */
+            transfers?: number;
+            /** @description True when the calendar year is still in progress or the displayed totals are incomplete. */
+            partial?: boolean;
+            /** @description True when at least one source amount could not be converted into the display currency; the totals are then a partial sum, not a complete annual figure. */
+            unknown?: boolean;
+        };
+        ChartCashData: {
+            currency: string;
+            scope: components["schemas"]["ChartScope"];
+            coverage: components["schemas"]["ChartCoverage"];
+            balanceHistory?: components["schemas"]["ChartCashPoint"][];
+            /** @description One line per selected real account plus the combined total */
+            series?: components["schemas"]["ChartCashSeries"][];
+            annualContributions?: components["schemas"]["ChartContributionPoint"][];
+            /** @description Cumulative net external owner funding over time: one line per selected real account plus the combined total. Computed from the funding events (deposits, withdrawals and cash/in-kind transfer legs) as a running sum. */
+            cumulativeContributions?: components["schemas"]["ChartContributionSeries"][];
+        };
         Portfolio: {
             /** Format: uuid */
             id: string;
@@ -3197,6 +3881,10 @@ export interface components {
             name: string;
             description?: string | null;
             baseCurrency?: string;
+            /** @description Whether this portfolio holds cash only in baseCurrency. When true, cash effects from trades and external cash rows are converted using event-date FX. Investment and trade currencies remain unrestricted. Shorthand for `cashCurrency = baseCurrency`; `cashCurrency` wins when both are set. */
+            cashBaseCurrencyOnly: boolean;
+            /** @description The single currency the portfolio's CASH ledger is denominated in — the currency the broker actually settles in, which is not necessarily the portfolio's baseCurrency. When set, every trade principal, fee and external cash effect is replayed into this currency at its own event date, and the balance is revalued to baseCurrency for display. When null the ledger keeps one balance per trade currency. A broker whose account is single-currency (IBKR: USD) must set it, otherwise the per-trade-currency balances it produces are fictitious. */
+            cashCurrency?: string | null;
             capitalBasis: number;
             currentValue: number;
             isPublic: boolean;
@@ -3232,6 +3920,10 @@ export interface components {
             description?: string | null;
             currency?: string;
             isPublic?: boolean;
+            /** @description Cash-only currency policy. When true, cash is held in baseCurrency; investment and trade currencies remain unrestricted. Optional for backward compatibility: omitted on create defaults to false and omitted on update preserves the current value. */
+            cashBaseCurrencyOnly?: boolean;
+            /** @description The single currency the cash ledger is denominated in. Optional: omitted on create leaves the ledger per-currency, omitted on update preserves the current value. Setting it to baseCurrency is the same as `cashBaseCurrencyOnly: true`. */
+            cashCurrency?: string | null;
             /**
              * @description True for a virtual portfolio; see the schema description for the label requirement.
              * @default false
@@ -3292,7 +3984,9 @@ export interface components {
             capitalBasis: number;
             /**
              * @description Money actually put in and taken out: DEPOSIT − WITHDRAWAL only, each at its own
-             *     historical rate. EXCLUDES in-kind stock transfers, which move no money.
+             *     historical rate. EXCLUDES in-kind stock transfers, which move no money, and the
+             *     internal kinds INTEREST, FEE and FX_CONVERSION, which move the balance but are
+             *     never contributions.
              *
              *     The counterpart to `capitalBasis`, not a variant of it. Keep them apart —
              *     conflating "money put in" with "capital at risk" is what got `ADJUSTMENT` into
@@ -3552,9 +4246,15 @@ export interface components {
                 realizedGains?: number;
                 unrealizedGains?: number;
                 annualizedReturn?: number | null;
+                /** @description Period money-weighted return (index − 100) over the window — NOT annualised. For the annualised money-weighted rate see xirr. */
                 moneyWeightedReturn?: number | null;
                 annualizedReturnWithheldReason?: string | null;
                 moneyWeightedReturnWithheldReason?: string | null;
+                /** @description Annualised money-weighted rate (XIRR) as a percentage. Distinct from annualizedReturn, which is the time-weighted rate p.a. */
+                xirr?: number | null;
+                xirrWithheldReason?: string | null;
+                /** @description Dividends + interest received in the window, net of withholding tax, in the portfolio base currency. */
+                income?: number;
                 timeWeightedReturn?: number | null;
                 sharpeRatio?: number;
                 sortinoRatio?: number;
@@ -3728,7 +4428,7 @@ export interface components {
             cashValue: number;
             /** @description Capital BASIS: external contributions plus the cost of anything transferred in or out, signed. At COST — see PortfolioTotalMetrics.capitalBasis. */
             capitalBasis: number;
-            /** @description Money actually put in and taken out: DEPOSIT − WITHDRAWAL only. EXCLUDES in-kind stock transfers, which move no money. The counterpart to `capitalBasis`, not a variant — conflating the two is what got ADJUSTMENT into trouble (§89.5). */
+            /** @description Money actually put in and taken out: DEPOSIT − WITHDRAWAL only. EXCLUDES in-kind stock transfers, which move no money, and the internal kinds INTEREST, FEE and FX_CONVERSION. The counterpart to `capitalBasis`, not a variant — conflating the two is what got ADJUSTMENT into trouble (§89.5). */
             externalContributions?: number | null;
             /** @description (totalValue − capitalBasis) / capitalBasis, and 0 when capitalBasis ≤ 0 — a non-positive basis would otherwise report a signed nonsense figure. */
             simpleReturnPercent: number;
@@ -3826,7 +4526,7 @@ export interface components {
             feeCurrency?: string | null;
             /** @enum {string|null} */
             feeRateSource?: "automatic" | "manual" | null;
-            /** @description Fee-currency -> transaction-currency rate for settlement. */
+            /** @description Fee-currency -> portfolio base-currency rate. Omitted when the fee is already in the base currency (identity) or in the transaction currency (the trade's own rate applies). */
             feeExchangeRate?: number | null;
         };
         CreateTransactionRequest: components["schemas"]["FeeFxFields"] & {
@@ -3846,21 +4546,97 @@ export interface components {
             /** Format: date-time */
             executedAt?: string;
         };
-        DepositCashRequest: components["schemas"]["FeeFxFields"] & {
+        TransferPositionRequest: {
+            /** @description Instrument to move, in canonical form (AAPL, SAP.DE). Case-insensitive; the server upper-cases it. The quantity is drawn FIFO from the source portfolio's open lots for this symbol, so it must not exceed what is open. */
+            symbol: string;
+            /** @description Shares/units to move, in the CURRENT (post-restatement) units the holding shows. */
+            quantity: number;
+            /**
+             * Format: uuid
+             * @description Receiving portfolio. Must belong to the same user and differ from the source.
+             */
+            toPortfolioId: string;
+            /**
+             * Format: date-time
+             * @description When the movement happened; defaults to now. Used for the FIFO draw and the split restatement.
+             */
+            executedAt?: string;
+            notes?: string | null;
+        };
+        TransferLeg: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolioId: string;
+            /** @enum {string} */
+            type: "TRANSFER_OUT" | "TRANSFER_IN";
+            instrumentSymbol: string;
+            instrumentName?: string | null;
+            quantity: number;
+            /** @description The source lot's own cost per unit, carried over unchanged. Not a market price. */
+            price: number;
+            /** @description quantity × price, informational only — nothing was bought or sold. */
+            totalAmount: number;
+            currency: string;
+            assetType?: string;
+            /** Format: date-time */
+            executedAt: string;
+            /** Format: uuid */
+            transferGroupId: string;
+            /**
+             * Format: uuid
+             * @description The id of the opposite leg of the same draw.
+             */
+            linkedTransferId?: string | null;
+            /**
+             * Format: uuid
+             * @description The lot-opening transaction this quantity came from (a BUY or an earlier TRANSFER_IN).
+             */
+            sourceTransactionId?: string | null;
+            notes?: string | null;
+        };
+        TransferPositionResponse: {
+            /**
+             * Format: uuid
+             * @description Shared by every leg of the movement. One draw produces one TRANSFER_OUT and one TRANSFER_IN; a position held in several lots produces several pairs.
+             */
+            transferGroupId: string;
+            /** @description TRANSFER_OUT and TRANSFER_IN rows, in draw order. */
+            legs: components["schemas"]["TransferLeg"][];
+            /** @description Echo of the quantity actually moved. */
+            quantity: number;
+            /**
+             * Format: uuid
+             * @description The position the instrument left (null when it left no open position).
+             */
+            sourcePositionId?: string | null;
+            /**
+             * Format: uuid
+             * @description The position the instrument arrived in.
+             */
+            targetPositionId?: string | null;
+        };
+        CashFeeFields: {
+            /** @description Charge attached to the movement. For a cash row it is metadata: the ledger replay reads the amounts, so a conversion charge must already be netted into the leg it is quoted in. */
+            fees?: number | null;
+            /** @enum {string|null} */
+            feesType?: "fixed" | "pct" | null;
+        };
+        DepositCashRequest: components["schemas"]["FeeFxFields"] & components["schemas"]["CashFeeFields"] & {
             amount: number;
             /** @description Defaults to the portfolio baseCurrency; any registry currency allowed */
             currency?: string;
             description?: string;
             transactionDate?: string;
         };
-        WithdrawCashRequest: components["schemas"]["FeeFxFields"] & {
+        WithdrawCashRequest: components["schemas"]["FeeFxFields"] & components["schemas"]["CashFeeFields"] & {
             amount: number;
             /** @description Defaults to the portfolio baseCurrency; any registry currency allowed */
             currency?: string;
             description?: string;
             transactionDate?: string;
         };
-        TransferCashRequest: components["schemas"]["FeeFxFields"] & {
+        TransferCashRequest: components["schemas"]["FeeFxFields"] & components["schemas"]["CashFeeFields"] & {
             amount: number;
             currency: string;
             description?: string;
@@ -3870,6 +4646,33 @@ export interface components {
             /** @description D22 elastic target leg; server-computed when omitted */
             targetAmount?: number | null;
             targetFxRate?: number | null;
+        };
+        InterestCashRequest: components["schemas"]["FeeFxFields"] & components["schemas"]["CashFeeFields"] & {
+            /** @description Signed: positive = interest credited, negative = interest charged */
+            amount: number;
+            /** @description Defaults to the portfolio's cash currency */
+            currency?: string;
+            description?: string;
+            transactionDate?: string;
+        };
+        FeeCashRequest: components["schemas"]["FeeFxFields"] & components["schemas"]["CashFeeFields"] & {
+            /** @description Magnitude of the charge; the server books it as a debit */
+            amount: number;
+            /** @description Defaults to the portfolio's cash currency */
+            currency?: string;
+            description?: string;
+            transactionDate?: string;
+        };
+        ConversionCashRequest: components["schemas"]["FeeFxFields"] & components["schemas"]["CashFeeFields"] & {
+            /** @description Signed leg handed over (negative for an outflow). For a pure correction this is the correction itself. */
+            amount: number;
+            currency: string;
+            /** @description Currency received. Omitted or equal to `currency` means a balance correction rather than an exchange. */
+            toCurrency?: string | null;
+            /** @description Amount received, positive. Net effect = amount + toAmount. A conversion charge is netted into the leg it is quoted in by the writer — the ledger reads amounts and treats `fees` as metadata, and a charge in a third currency is rejected (422). */
+            toAmount: number;
+            description?: string;
+            transactionDate?: string;
         };
         CurrencyInfo: {
             /** @description ISO 4217 code */
@@ -3887,9 +4690,14 @@ export interface components {
             id: string;
             /** Format: uuid */
             portfolioId: string;
-            type: string;
+            /** @enum {string} */
+            type: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "FEE" | "FX_CONVERSION";
             amount: number;
             currency: string;
+            /** @description FX_CONVERSION only: the currency received */
+            toCurrency?: string | null;
+            /** @description FX_CONVERSION only: the amount received, positive */
+            toAmount?: number | null;
             /** Format: date-time */
             createdAt: string;
             description?: string | null;
@@ -3917,6 +4725,10 @@ export interface components {
             displayLabel: string;
             amount: string;
             currency: string;
+            /** @description FX_CONVERSION only: the currency received. Absent or equal to `currency` means the row is a balance correction. */
+            toCurrency?: string | null;
+            /** @description FX_CONVERSION only: the amount received, positive. */
+            toAmount?: number | null;
             exchangeRate?: number | null;
             reference?: string | null;
             date: string;
@@ -3950,6 +4762,10 @@ export interface components {
             name: string;
             currency: string;
             baseCurrency?: string;
+            /** @description Cash-only currency policy for the imported portfolio. When true, cash is held in baseCurrency; investment and trade currencies remain unrestricted. Importers must send the explicit policy value. */
+            cashBaseCurrencyOnly: boolean;
+            /** @description The currency the imported account actually settles cash in. For a single-currency broker account that is not the portfolio base currency (IBKR: USD), this is what keeps the cash ledger from inventing a balance in every instrument's trading currency. */
+            cashCurrency?: string | null;
         };
         ImportPortfolioBootstrapResponse: {
             /** Format: uuid */
@@ -3995,11 +4811,18 @@ export interface components {
             portfolioTx?: components["schemas"]["ImportPortfolioTx"];
         };
         ImportPortfolioCashTx: components["schemas"]["FeeFxFields"] & {
-            /** @enum {string} */
-            type: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER";
-            /** @description Signed; negative = cash out */
+            /**
+             * @description DEPOSIT/WITHDRAWAL are external: money crossing the boundary of the account. INTEREST, FEE and FX_CONVERSION are internal - they move the balance but are never contributions, so they are excluded from externalContributions and from the capital basis. FX_CONVERSION with `toCurrency` equal to `currency` (or absent) is a balance correction.
+             * @enum {string}
+             */
+            type: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "FEE" | "FX_CONVERSION";
+            /** @description Signed; negative = cash out. For FX_CONVERSION this is the leg handed over. */
             amount: number;
             currency: string;
+            /** @description FX_CONVERSION only: the currency received. Absent or equal to `currency` means a correction, not an exchange. */
+            toCurrency?: string | null;
+            /** @description FX_CONVERSION only: the amount received, positive. The row's net effect is amount + toAmount. */
+            toAmount?: number | null;
             description?: string | null;
             /** Format: date */
             transactionDate?: string | null;
@@ -4481,6 +5304,18 @@ export interface components {
         benchmarks: string;
         /** @description Return-type calculation used for benchmark series and the authoritative portfolio return line (default timeWeighted) */
         benchmarkCalcType: "moneyWeighted" | "timeWeighted" | "simple";
+        /** @description Real portfolio (account) IDs to scope to. Repeat the parameter or pass a comma-separated list. Omitted/empty = All owned real accounts. Invalid or foreign IDs never silently broaden the scope. */
+        chartAccounts: string[];
+        /** @description Current position-label IDs, combined with OR (any selected label matches). Standalone cash events use their own labels. Omitted/empty = All. */
+        chartLabels: string[];
+        /** @description ISO-4217 display currency for comparable slices and points. */
+        chartCurrency: string;
+        /** @description Inclusive window start (YYYY-MM-DD). */
+        chartFrom: string;
+        /** @description Inclusive window end (YYYY-MM-DD). */
+        chartTo: string;
+        /** @description Chart-specific metric selector (e.g. twr or net_gain_change for quarterly performance). */
+        chartMetric: string;
     };
     requestBodies: never;
     headers: never;
@@ -5448,6 +6283,97 @@ export interface operations {
             };
         };
     };
+    getDividendResearch: {
+        parameters: {
+            query?: {
+                years?: 5 | 10 | 15 | 20;
+                reviewId?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Instrument symbol, e.g. AAPL or AAPL.US */
+                symbol: components["parameters"]["symbol"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dividend research card */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DividendResearchData"];
+                };
+            };
+        };
+    };
+    getDividendResearchAnalysis: {
+        parameters: {
+            query?: {
+                kind?: "update" | "deep-dive" | "mention" | "note";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Instrument symbol, e.g. AAPL or AAPL.US */
+                symbol: components["parameters"]["symbol"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Analysis archive page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DividendResearchAnalysisPage"];
+                };
+            };
+        };
+    };
+    calculateDividendValuation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Instrument symbol, e.g. AAPL or AAPL.US */
+                symbol: components["parameters"]["symbol"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DividendValuationRequest"];
+            };
+        };
+        responses: {
+            /** @description Scenario result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DividendValuationResult"];
+                };
+            };
+            /** @description Invalid scenario assumptions (e.g. r <= g, min > max) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        errors?: string[];
+                    };
+                };
+            };
+        };
+    };
     getCalendar: {
         parameters: {
             query?: never;
@@ -5920,6 +6846,186 @@ export interface operations {
                     "application/json": components["schemas"]["PageResponse"] & {
                         items?: components["schemas"]["Transaction"][];
                     };
+                };
+            };
+        };
+    };
+    getChartIncome: {
+        parameters: {
+            query?: {
+                /** @description Real portfolio (account) IDs to scope to. Repeat the parameter or pass a comma-separated list. Omitted/empty = All owned real accounts. Invalid or foreign IDs never silently broaden the scope. */
+                accounts?: components["parameters"]["chartAccounts"];
+                /** @description Current position-label IDs, combined with OR (any selected label matches). Standalone cash events use their own labels. Omitted/empty = All. */
+                labels?: components["parameters"]["chartLabels"];
+                /** @description ISO-4217 display currency for comparable slices and points. */
+                currency?: components["parameters"]["chartCurrency"];
+                /** @description Inclusive window start (YYYY-MM-DD). */
+                from?: components["parameters"]["chartFrom"];
+                /** @description Inclusive window end (YYYY-MM-DD). */
+                to?: components["parameters"]["chartTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Income dataset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartIncomeData"];
+                };
+            };
+        };
+    };
+    getChartAllocation: {
+        parameters: {
+            query?: {
+                /** @description Real portfolio (account) IDs to scope to. Repeat the parameter or pass a comma-separated list. Omitted/empty = All owned real accounts. Invalid or foreign IDs never silently broaden the scope. */
+                accounts?: components["parameters"]["chartAccounts"];
+                /** @description Current position-label IDs, combined with OR (any selected label matches). Standalone cash events use their own labels. Omitted/empty = All. */
+                labels?: components["parameters"]["chartLabels"];
+                /** @description ISO-4217 display currency for comparable slices and points. */
+                currency?: components["parameters"]["chartCurrency"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allocation dataset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartAllocationData"];
+                };
+            };
+        };
+    };
+    getChartPerformance: {
+        parameters: {
+            query?: {
+                /** @description Real portfolio (account) IDs to scope to. Repeat the parameter or pass a comma-separated list. Omitted/empty = All owned real accounts. Invalid or foreign IDs never silently broaden the scope. */
+                accounts?: components["parameters"]["chartAccounts"];
+                /** @description Current position-label IDs, combined with OR (any selected label matches). Standalone cash events use their own labels. Omitted/empty = All. */
+                labels?: components["parameters"]["chartLabels"];
+                /** @description ISO-4217 display currency for comparable slices and points. */
+                currency?: components["parameters"]["chartCurrency"];
+                /** @description Inclusive window start (YYYY-MM-DD). */
+                from?: components["parameters"]["chartFrom"];
+                /** @description Inclusive window end (YYYY-MM-DD). */
+                to?: components["parameters"]["chartTo"];
+                /** @description Chart-specific metric selector (e.g. twr or net_gain_change for quarterly performance). */
+                metric?: components["parameters"]["chartMetric"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Performance dataset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartPerformanceData"];
+                };
+            };
+        };
+    };
+    getChartCash: {
+        parameters: {
+            query?: {
+                /** @description Real portfolio (account) IDs to scope to. Repeat the parameter or pass a comma-separated list. Omitted/empty = All owned real accounts. Invalid or foreign IDs never silently broaden the scope. */
+                accounts?: components["parameters"]["chartAccounts"];
+                /** @description Current position-label IDs, combined with OR (any selected label matches). Standalone cash events use their own labels. Omitted/empty = All. */
+                labels?: components["parameters"]["chartLabels"];
+                /** @description ISO-4217 display currency for comparable slices and points. */
+                currency?: components["parameters"]["chartCurrency"];
+                /** @description Inclusive window start (YYYY-MM-DD). */
+                from?: components["parameters"]["chartFrom"];
+                /** @description Inclusive window end (YYYY-MM-DD). */
+                to?: components["parameters"]["chartTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cash dataset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartCashData"];
+                };
+            };
+        };
+    };
+    getStockChartCategories: {
+        parameters: {
+            query?: {
+                /** @description Real portfolio (account) IDs to scope to. Repeat the parameter or pass a comma-separated list. Omitted/empty = All owned real accounts. Invalid or foreign IDs never silently broaden the scope. */
+                accounts?: components["parameters"]["chartAccounts"];
+                /** @description Current position-label IDs, combined with OR (any selected label matches). Standalone cash events use their own labels. Omitted/empty = All. */
+                labels?: components["parameters"]["chartLabels"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stock-category assignments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    setStockChartCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockChartCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated assignment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockChartCategoryAssignment"];
+                };
+            };
+            /** @description Validation error (unknown category or identity) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -6608,6 +7714,59 @@ export interface operations {
             };
         };
     };
+    transferPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["portfolioId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferPositionRequest"];
+            };
+        };
+        responses: {
+            /** @description Legs created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferPositionResponse"];
+                };
+            };
+            /** @description Source or target portfolio not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Source portfolio is virtual (read-only) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Target is the source, or the quantity exceeds the open lots for the symbol */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getPortfolioCash: {
         parameters: {
             query?: never;
@@ -6752,6 +7911,84 @@ export interface operations {
         };
         responses: {
             /** @description Transferred */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashTransaction"];
+                };
+            };
+        };
+    };
+    addInterestCash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["portfolioId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterestCashRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashTransaction"];
+                };
+            };
+        };
+    };
+    addFeeCash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["portfolioId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeeCashRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashTransaction"];
+                };
+            };
+        };
+    };
+    addConversionCash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["portfolioId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversionCashRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
             201: {
                 headers: {
                     [name: string]: unknown;
