@@ -13,6 +13,7 @@
     "test:metrics": "docker compose -p pfire-instruments-metric-test -f compose.schema-test.yml -f compose.metric-test.yml up --build --abort-on-container-exit --exit-code-from schema-smoke",
     "test:valuation": "docker compose -p pfire-instruments-valuation-test -f compose.schema-test.yml -f compose.valuation-test.yml up --build --abort-on-container-exit --exit-code-from schema-smoke",
     "test:workbench": "docker compose -p pfire-instruments-workbench-test -f compose.schema-test.yml -f compose.workbench-test.yml up --build --abort-on-container-exit --exit-code-from schema-smoke",
+    "test:dividend-research": "docker compose -p pfire-instruments-dividend-research-test -f compose.dividend-research-test.yml up --build --abort-on-container-exit --exit-code-from smoke",
     "research:import": "node dist/scripts/dividend-research-import.js",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
