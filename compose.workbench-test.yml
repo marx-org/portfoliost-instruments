@@ -1,0 +1,6 @@
+# Isolated pure-engine smoke; fixtures stay outside the production image.
+services:
+  schema-smoke:
+    command: ["node", "test/integration/workbench-smoke.mjs"]
+    volumes:
+      - ./test/integration/workbench-smoke.mjs:/app/test/integration/workbench-smoke.mjs:ro
