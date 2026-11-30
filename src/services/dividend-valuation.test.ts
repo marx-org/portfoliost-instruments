@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { buildScenarioDefaults, calculateDcf, calculateDdm, calculateValueComparison, validateValuationScenario, type ScenarioDefaultCandidate } from "./dividend-valuation.js"
+import { buildScenarioDefaults, calculateDcf, calculateDdm, calculateValueComparison, discountAnnualFlows, expandAnnualAssumptions, validateValuationScenario, type ScenarioDefaultCandidate } from "./dividend-valuation.js"
 
 const goldens = JSON.parse(readFileSync(new URL("../../test/fixtures/dividend-research/valuation-goldens.json", import.meta.url), "utf8"))
 const asOf: string = goldens.asOf
@@ -51,6 +51,16 @@ describe("independent cash-flow/DDM goldens (#66)", () => {
 })
 
 describe("strict assumption and basis validation", () => {
+  it("bounds direct helper allocation even without scenario validation", () => {
+    for (const horizon of [-1, 0, 1.5, 31, 1e9, NaN, Infinity]) {
+      expect(() => expandAnnualAssumptions(10, horizon)).toThrow()
+    }
+    expect(expandAnnualAssumptions(10, 30)).toHaveLength(30)
+    expect(() => expandAnnualAssumptions([10, 20], 1)).toThrow()
+    expect(() => expandAnnualAssumptions([NaN], 1)).toThrow()
+    expect(() => discountAnnualFlows(10, Array(31).fill(0), Array(31).fill(10))).toThrow()
+    expect(() => discountAnnualFlows(10, [0, 0], [10])).toThrow()
+  })
   const invalid = [
     { perShareBaseline: 0 }, { perShareBaseline: -1 }, { perShareBaseline: NaN }, { perShareBaseline: Infinity },
     { horizon: 0 }, { horizon: 31 }, { horizon: 1.5 },

@@ -76,11 +76,24 @@ export function validateValuationScenario(raw: unknown, asOf = new Date().toISOS
   return input
 }
 export function expandAnnualAssumptions(value: number | number[], horizon: number): number[] {
+  // Guard at the allocation boundary, not only in an upstream Zod caller.
+  if (!Number.isInteger(horizon) || horizon < 1 || horizon > 30) {
+    throw new ValuationInputError("invalid_horizon", "Annual allocation horizon must be an integer 1..30")
+  }
+  if (Array.isArray(value)) {
+    if (value.length !== horizon || value.some((v) => !Number.isFinite(v))) throw new ValuationInputError("invalid_vector", "Annual vector must be finite and match horizon")
+  } else if (!Number.isFinite(value)) {
+    throw new ValuationInputError("invalid_vector", "Annual assumption must be finite")
+  }
   return Array.isArray(value) ? [...value] : Array(horizon).fill(value)
 }
 export interface DiscountedYear { yearIndex: number; flow: number; growthPercent: number; discountPercent: number; discountFactor: number; presentValue: number }
 /** Shared annual discount primitive for the later workbench models. Values are not rounded here. */
 export function discountAnnualFlows(baseline: number, growth: number[], discounts: number[]): DiscountedYear[] {
+  if (!Number.isFinite(baseline) || growth.length < 1 || growth.length > 30 || discounts.length !== growth.length ||
+      growth.some((v) => !Number.isFinite(v) || v <= -100 || v > 100) || discounts.some((v) => !Number.isFinite(v) || v <= 0 || v > 100)) {
+    throw new ValuationInputError("invalid_vector", "Discounted annual inputs must be finite, bounded and match horizon")
+  }
   let flow = baseline, factor = 1
   return growth.map((g, index) => {
     flow *= 1 + g / 100
