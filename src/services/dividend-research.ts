@@ -64,7 +64,7 @@ export async function resolveDividendListing(db: DB, routeSymbol: string): Promi
   const base = venueFreeSymbol(upper).toUpperCase()
   const row = rows.find((r) => r.ticker.toUpperCase() === upper) ??
     rows.find((r) => r.ticker.toUpperCase() === base) ??
-    rows.find((r) => r.listingKey.toUpperCase() === upper) ?? rows[0]
+    rows.find((r) => r.listingKey.toUpperCase() === upper)
   if (!row) return null
   return { routeSymbol: upper, symbol: providerSymbol(upper), listingKey: row.listingKey,
     name: row.name, assetType: normalizeAssetType(row.assetType), exchange: row.exchange, countryCode: row.countryCode }
