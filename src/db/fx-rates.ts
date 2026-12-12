@@ -110,15 +110,16 @@ export async function ratesTableForDate(db: DB, date: string): Promise<Record<st
 /**
  * In-process memo for the pair-rate lookup (`/api/internal/fx-rates`).
  *
- * A cold Saldo kont load asks that endpoint for hundreds of dated pairs, and each
- * answer cost two queries over the same few dozen day-tables. A day's table and
- * the "dates on or before X" list only change when an import lands rows for that
- * range, so they are kept for a short TTL rather than forever. One memo per `db`
- * instance (production has one; tests build their own). Failures are not kept.
+ * A cold Saldo kont load asks that endpoint for hundreds of dated pairs spread
+ * over many different days, so a per-day memo still pays two queries for nearly
+ * every call. The memo is therefore per calendar year: one query loads every
+ * day-table of a year (~260 days x ~30 currencies), and any lookup in that year
+ * - and its walk-back over the previous days - is a map read. The current
+ * year's data grows with each import, so every entry has a short TTL. One memo
+ * per `db` instance (production has one; tests build their own). Failed loads
+ * are not kept.
  */
 const FX_MEMO_TTL_MS = 10 * 60 * 1000
-const FX_MEMO_MAX = 1000
-
 interface MemoEntry<T> {
   expires: number
   value: Promise<T>
@@ -133,12 +134,7 @@ class Memo<T> {
     if (hit && hit.expires > now) return hit.value
     const value = load()
     const entry = { expires: now + FX_MEMO_TTL_MS, value }
-    this.entries.delete(key)
     this.entries.set(key, entry)
-    if (this.entries.size > FX_MEMO_MAX) {
-      const oldest = this.entries.keys().next().value
-      if (oldest !== undefined) this.entries.delete(oldest)
-    }
     value.catch(() => {
       if (this.entries.get(key) === entry) this.entries.delete(key)
     })
@@ -146,28 +142,85 @@ class Memo<T> {
   }
 }
 
-const memos = new WeakMap<object, { dates: Memo<string[]>; tables: Memo<Record<string, number>> }>()
+/** A year's day-tables, newest day first. */
+type YearTables = Array<{ date: string; table: Record<string, number> }>
 
-function memoFor(db: DB) {
+interface YearMemos {
+  years: Memo<YearTables>
+  bounds: Memo<{ minYear: number; maxYear: number } | null>
+}
+
+const memos = new WeakMap<object, YearMemos>()
+
+async function loadBounds(db: DB): Promise<{ minYear: number; maxYear: number } | null> {
+  const [row] = rowsOf<{ min: unknown; max: unknown }>(
+    await db.execute(sql`select min(rate_date) as min, max(rate_date) as max from instruments.fx_rates`),
+  )
+  if (!row || row.min == null || row.max == null) return null
+  return { minYear: Number(String(row.min).slice(0, 4)), maxYear: Number(String(row.max).slice(0, 4)) }
+}
+
+async function loadYear(db: DB, year: number): Promise<YearTables> {
+  const rows = rowsOf<{ rate_date: unknown; currency: string; rate: string }>(
+    await db.execute(sql`
+      select rate_date, currency, rate
+      from instruments.fx_rates
+      where rate_date >= ${`${year}-01-01`} and rate_date <= ${`${year}-12-31`}
+      order by rate_date desc
+    `),
+  )
+  const byDate = new Map<string, Record<string, number>>()
+  for (const r of rows) {
+    const date = String(r.rate_date).slice(0, 10)
+    let table = byDate.get(date)
+    if (!table) {
+      table = {}
+      byDate.set(date, table)
+    }
+    table[r.currency] = Number(r.rate)
+  }
+  return [...byDate].map(([date, table]) => ({ date, table }))
+}
+
+function yearMemo(db: DB): YearMemos {
   let m = memos.get(db as object)
   if (!m) {
-    m = { dates: new Memo(), tables: new Memo() }
+    m = { years: new Memo(), bounds: new Memo() }
     memos.set(db as object, m)
   }
   return m
 }
 
-/** {@link distinctRateDatesBefore}, memoized per `(asOf, limit)`. */
-export function cachedRateDatesBefore(db: DB, asOf: string, limit = 10): Promise<string[]> {
-  return memoFor(db).dates.get(`${asOf}|${limit}`, () => distinctRateDatesBefore(db, asOf, limit))
+/**
+ * The newest `limit` day-tables on or before `asOf`, newest first - what
+ * {@link distinctRateDatesBefore} + {@link ratesTableForDate} return together,
+ * served from the per-year memo. Callers must not mutate the tables.
+ */
+export async function ratesWalkBack(
+  db: DB,
+  asOf: string,
+  limit = 10,
+): Promise<Array<{ date: string; table: Record<string, number> }>> {
+  const direct = async () => {
+    const dates = await distinctRateDatesBefore(db, asOf, limit)
+    return Promise.all(dates.map(async (date) => ({ date, table: await ratesTableForDate(db, date) })))
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return direct()
+
+  const bounds = await yearMemo(db).bounds.get("bounds", () => loadBounds(db))
+  if (!bounds) return []
+  const out: YearTables = []
+  for (let year = Math.min(Number(asOf.slice(0, 4)), bounds.maxYear); year >= bounds.minYear && out.length < limit; year--) {
+    const tables = await yearMemo(db).years.get(String(year), () => loadYear(db, year))
+    for (const t of tables) {
+      if (t.date <= asOf) out.push(t)
+      if (out.length >= limit) break
+    }
+  }
+  return out
 }
 
-/** {@link ratesTableForDate}, memoized per date. Callers must not mutate the result. */
-export function cachedRatesTableForDate(db: DB, date: string): Promise<Record<string, number>> {
-  return memoFor(db).tables.get(date, () => ratesTableForDate(db, date))
-}
-
-/** Drop every memoized lookup for `db` — for tests that change rate rows. */
+/** Drop every memoized lookup for `db` - for tests that change rate rows. */
 export function clearFxRateMemo(db: DB): void {
   memos.delete(db as object)
 }

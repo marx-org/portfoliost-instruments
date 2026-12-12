@@ -137,7 +137,42 @@ describe("GET /api/internal/fx-rates — memoized day tables", () => {
         Array.from({ length: 5 }, async () => (await get(app, "from=PLN&to=USD&date=2026-09-16")).json()),
       )
       expect(new Set(bodies.map((b) => JSON.stringify(b))).size).toBe(1)
-      expect(exec).toHaveBeenCalledTimes(2) // one dates lookup + one day table
+      expect(exec).toHaveBeenCalledTimes(2) // the data bounds + the year's tables
+    } finally {
+      await t.client.close()
+    }
+  })
+
+  it("different days of one year cost no further queries, and the walk-back crosses year ends like the database does", async () => {
+    const t = await createTestDb()
+    try {
+      const rows: string[] = []
+      for (let d = 1; d <= 12; d++) {
+        const day = String(d).padStart(2, "0")
+        rows.push(`('2025-12-${day}', 'PLN', ${4 + d / 100}, 'ecb'), ('2025-12-${day}', 'USD', ${1 + d / 100}, 'ecb')`)
+      }
+      rows.push(`('2026-01-02', 'PLN', 4.5, 'ecb'), ('2026-01-02', 'USD', 1.2, 'ecb')`)
+      rows.push(`('2026-01-05', 'PLN', 4.6, 'ecb')`) // USD missing: the walk-back must reach 2026-01-02
+      await t.db.execute(sql.raw(`INSERT INTO instruments.fx_rates (rate_date, currency, rate, source) VALUES ${rows.join(",")};`))
+      const app = appWithDb(t.db)
+
+      const viaMemo = async (q: string) => (await (await get(app, q)).json()) as { rate: number; asOf: string }
+      const first = await viaMemo("from=PLN&to=USD&date=2026-01-06")
+      expect(first.asOf).toBe("2026-01-02")
+      expect(first.rate).toBeCloseTo(1.2 / 4.5, 8)
+
+      const exec = vi.spyOn(t.db, "execute")
+      const sameYear = await viaMemo("from=PLN&to=USD&date=2026-01-03")
+      expect(sameYear.asOf).toBe("2026-01-02")
+      const crossYear = await viaMemo("from=PLN&to=USD&date=2025-12-31")
+      expect(crossYear.asOf).toBe("2025-12-12")
+      expect(crossYear.rate).toBeCloseTo(1.12 / 4.12, 8)
+      expect(exec).not.toHaveBeenCalled() // 2026 and 2025 were both loaded by the first walk-back
+      exec.mockRestore()
+
+      // a date before any data and one far in the future behave like the database path
+      expect((await get(app, "from=PLN&to=USD&date=1990-01-01")).status).toBe(404)
+      expect((await viaMemo("from=PLN&to=USD&date=2099-01-01")).asOf).toBe("2026-01-02")
     } finally {
       await t.client.close()
     }
