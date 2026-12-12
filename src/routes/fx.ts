@@ -7,7 +7,7 @@ import { openApi } from "hono-zod-openapi"
 import { serviceOrUserMiddleware, userIdentityMiddleware, requireGroup } from "../auth.js"
 import { getDb, type DB } from "../db/index.js"
 import { fxRates } from "../db/schema.js"
-import { distinctRateDatesBefore, ratesTableForDate } from "../db/fx-rates.js"
+import { cachedRateDatesBefore, cachedRatesTableForDate } from "../db/fx-rates.js"
 import { availableCurrencyCodes } from "../services/currency-registry.js"
 import type { components } from "../generated/api-types.js"
 
@@ -67,9 +67,9 @@ async function internalRate(c: Context, db: DB) {
   }
 
   const asOf = date ?? new Date().toISOString().slice(0, 10)
-  const dates = await distinctRateDatesBefore(db, asOf, 10)
+  const dates = await cachedRateDatesBefore(db, asOf, 10)
   for (const d of dates) {
-    const rate = crossRate(from, to, await ratesTableForDate(db, d))
+    const rate = crossRate(from, to, await cachedRatesTableForDate(db, d))
     if (rate !== undefined) return c.json({ rate, asOf: d })
   }
 
