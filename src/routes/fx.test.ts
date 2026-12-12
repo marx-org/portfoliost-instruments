@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { sql } from "drizzle-orm"
 import { createFxRoutes } from "./fx.js"
 import { createTestDb } from "../db/test-db.js"
+import { clearFxRateMemo } from "../db/fx-rates.js"
 import type { DB } from "../db/index.js"
 
 const USER_HEADERS = { "X-User-Id": "user-1", "X-User-Email": "t@example.com" }
@@ -93,6 +94,98 @@ describe("GET /api/internal/fx-rates (moved from wallets, plan §48.3)", () => {
       const res = await app.request("/api/internal/fx-rates?from=PLN&to=USD")
       expect(res.status).toBe(401)
     })
+  })
+})
+
+describe("GET /api/internal/fx-rates — memoized day tables", () => {
+  async function seeded() {
+    const t = await createTestDb()
+    await t.db.execute(sql.raw(`
+      INSERT INTO instruments.fx_rates (rate_date, currency, rate, source) VALUES
+        ('2026-09-16', 'PLN', 4.0000000000, 'ecb'),
+        ('2026-09-16', 'USD', 4.3000000000, 'ecb'),
+        ('2026-09-17', 'PLN', 4.1000000000, 'ecb'),
+        ('2026-09-17', 'USD', 4.2000000000, 'ecb');
+    `))
+    return t
+  }
+  const get = (app: Hono, q: string) => app.request(`/api/internal/fx-rates?${q}`, { headers: USER_HEADERS })
+
+  it("answers a repeated or overlapping lookup without touching the database again", async () => {
+    const t = await seeded()
+    try {
+      const app = appWithDb(t.db)
+      const first = await (await get(app, "from=PLN&to=USD&date=2026-09-16")).json()
+
+      const exec = vi.spyOn(t.db, "execute")
+      const again = await (await get(app, "from=PLN&to=USD&date=2026-09-16")).json()
+      const otherPair = await (await get(app, "from=USD&to=PLN&date=2026-09-16")).json()
+      expect(exec).not.toHaveBeenCalled()
+      expect(again).toEqual(first)
+      expect((otherPair as { rate: number }).rate).toBeCloseTo(4.0 / 4.3, 8)
+    } finally {
+      await t.client.close()
+    }
+  })
+
+  it("serves concurrent identical lookups from one load", async () => {
+    const t = await seeded()
+    try {
+      const app = appWithDb(t.db)
+      const exec = vi.spyOn(t.db, "execute")
+      const bodies = await Promise.all(
+        Array.from({ length: 5 }, async () => (await get(app, "from=PLN&to=USD&date=2026-09-16")).json()),
+      )
+      expect(new Set(bodies.map((b) => JSON.stringify(b))).size).toBe(1)
+      expect(exec).toHaveBeenCalledTimes(2) // one dates lookup + one day table
+    } finally {
+      await t.client.close()
+    }
+  })
+
+  it("picks up a newly imported rate once the memo expires", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const t = await seeded()
+    try {
+      const app = appWithDb(t.db)
+      const before = (await (await get(app, "from=PLN&to=USD&date=2026-09-20")).json()) as { asOf: string }
+      expect(before.asOf).toBe("2026-09-17")
+
+      await t.db.execute(sql.raw(`
+        INSERT INTO instruments.fx_rates (rate_date, currency, rate, source) VALUES
+          ('2026-09-18', 'PLN', 4.5000000000, 'ecb'),
+          ('2026-09-18', 'USD', 4.4000000000, 'ecb');
+      `))
+      const stale = (await (await get(app, "from=PLN&to=USD&date=2026-09-20")).json()) as { asOf: string }
+      expect(stale.asOf).toBe("2026-09-17") // inside the TTL: the memo still answers
+
+      vi.setSystemTime(Date.now() + 11 * 60 * 1000)
+      const fresh = (await (await get(app, "from=PLN&to=USD&date=2026-09-20")).json()) as { rate: number; asOf: string }
+      expect(fresh.asOf).toBe("2026-09-18")
+      expect(fresh.rate).toBeCloseTo(4.4 / 4.5, 8)
+
+      clearFxRateMemo(t.db)
+    } finally {
+      vi.useRealTimers()
+      await t.client.close()
+    }
+  })
+
+  it("keeps 404 and 422 behaviour, and does not memoize a failed load", async () => {
+    const t = await seeded()
+    try {
+      const app = appWithDb(t.db)
+      expect((await get(app, "from=PLN&to=USD&date=1990-01-01")).status).toBe(404)
+      expect((await get(app, "from=PL&to=USD")).status).toBe(422)
+
+      const exec = vi.spyOn(t.db, "execute").mockRejectedValueOnce(new Error("db down"))
+      const failed = await get(app, "from=PLN&to=USD&date=2026-09-16")
+      expect(failed.status).toBe(500)
+      exec.mockRestore()
+      expect((await get(app, "from=PLN&to=USD&date=2026-09-16")).status).toBe(200)
+    } finally {
+      await t.client.close()
+    }
   })
 })
 
