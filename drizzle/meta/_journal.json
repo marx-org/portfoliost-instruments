@@ -92,6 +92,13 @@
       "when": 1795985006931,
       "tag": "0012_dividend_research_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797195658151,
+      "tag": "0013_remove_2025_10_24_wrong_currency_bars",
+      "breakpoints": true
     }
   ]
 }

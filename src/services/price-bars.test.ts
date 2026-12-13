@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { eq, sql } from "drizzle-orm"
 import { createTestDb } from "../db/test-db.js"
@@ -8,6 +9,8 @@ import {
   backgroundUpsertBars,
   checkSplitBoundary,
   classifyJump,
+  isRevertingExcursion,
+  reversionThreshold,
   cooldownFor,
   describeFailure,
   getPriceBarSeries,
@@ -858,7 +861,7 @@ describe("upsertOverflowBars — refuses an impossible bar instead of writing it
       { date: "2026-01-02", close: "100.00000000" },
       { date: "2026-01-03", close: "101.50000000" },
     ])
-    expect(report).toEqual({ written: 2, rejected: [] })
+    expect(report).toEqual({ written: 2, rejected: [], reverted: [], healed: [] })
     const rows = await db.execute(sql`select close from instruments.price_bars where symbol = 'GUARD1' order by date`)
     expect(rowsOf<{ close: string }>(rows).map((r) => r.close)).toEqual(["100.00000000", "101.50000000"])
   })
@@ -898,7 +901,7 @@ describe("upsertOverflowBars — refuses an impossible bar instead of writing it
 
   it("has no opinion on the first write for a symbol", async () => {
     const report = await upsertOverflowBars(db, "GUARD4", [{ date: "2026-01-02", close: "820.00000000" }])
-    expect(report).toEqual({ written: 1, rejected: [] })
+    expect(report).toEqual({ written: 1, rejected: [], reverted: [], healed: [] })
   })
 })
 
@@ -1015,5 +1018,129 @@ describe("§102 — the provider-declared currency is the series label", () => {
     expect(await seriesBaseCurrency(db, "SRC1")).toEqual({ currency: "CAD", currencySource: "estimated" })
     mockFetchQuote.mockRejectedValue(new UpstreamError("http://cachest/equity/quote/NOPE", 404))
     expect(await seriesBaseCurrency(db, "NOPE")).toEqual({ currency: null, currencySource: "unknown" })
+  })
+})
+
+describe("isRevertingExcursion — a bar quoted in another currency for one day (#81)", () => {
+  it("flags the three 2025-10-24 bars", () => {
+    // ETFSP500.WA, XMBR.DE, XDEW.MI: away from the last close, back at it on the next bar.
+    expect(isRevertingExcursion(252.6, 60.3129, 257.8, 0.12)).toBe(true)
+    expect(isRevertingExcursion(46.105, 53.7774, 46.69, 0.12)).toBe(true)
+    expect(isRevertingExcursion(90.2, 105.364, 90.81, 0.12)).toBe(true)
+  })
+
+  it("leaves a real move alone: a gap that stays, and a move that is small", () => {
+    expect(isRevertingExcursion(100, 112, 113, 0.12)).toBe(false) // stays up
+    expect(isRevertingExcursion(100, 112, 121, 0.12)).toBe(false) // keeps going
+    expect(isRevertingExcursion(100, 104, 100.5, 0.12)).toBe(false) // under the threshold
+    expect(isRevertingExcursion(100, 70, 85, 0.12)).toBe(false) // only half-way back
+    // SMH.L 2026-11-20: -11,5 % then +10 %, a real semiconductor day
+    expect(isRevertingExcursion(87.24, 77.18, 85.04, 0.12)).toBe(false)
+  })
+
+  it("has no opinion without both neighbours", () => {
+    expect(isRevertingExcursion(null, 60, 257, 0.12)).toBe(false)
+    expect(isRevertingExcursion(252, 60, undefined, 0.12)).toBe(false)
+    expect(isRevertingExcursion(252, 60, 0, 0.12)).toBe(false)
+  })
+
+  it("is strict for a stock, off for crypto", () => {
+    expect(reversionThreshold(normalizeAssetType("ETF"))).toBe(0.12)
+    expect(reversionThreshold(normalizeAssetType("fund"))).toBe(0.12)
+    expect(reversionThreshold(normalizeAssetType("Stock"))).toBe(0.25)
+    expect(reversionThreshold(normalizeAssetType("crypto"))).toBeNull()
+    // INTC-style -11 % day that came back the next day is a real move for a stock.
+    expect(isRevertingExcursion(111.78, 99.17, 110.27, reversionThreshold("stock") as number)).toBe(false)
+  })
+})
+
+describe("upsertOverflowBars — holds back a reverting bar (#81)", () => {
+  let db: DB
+  let client: Awaited<ReturnType<typeof createTestDb>>["client"]
+
+  beforeAll(async () => {
+    const t = await createTestDb()
+    db = t.db
+    client = t.client
+    for (const stmt of LOCAL_PRICE_BARS_SETUP_SQL) {
+      await db.execute(sql.raw(stmt))
+    }
+    await db.insert(tickerReference).values({
+      listingKey: "WSE::ETFSP500",
+      ticker: "ETFSP500.WA",
+      exchange: "WSE",
+      name: "ETFSP500",
+      assetType: "ETF",
+    })
+  })
+
+  afterAll(async () => {
+    await client.close()
+  })
+
+  const closes = async (symbol: string) =>
+    (
+      (await db.execute(sql`select date, close from instruments.price_bars where symbol = ${symbol} order by date`)) as unknown as {
+        rows: Array<{ date: string; close: string }>
+      }
+    ).rows.map((r) => [r.date, Number(r.close)])
+
+  it("does not write the bar in the middle of a batch, and keeps its neighbours", async () => {
+    const report = await upsertOverflowBars(db, "ETFSP500.WA", [
+      { date: "2025-10-22", close: "253.30000000" },
+      { date: "2025-10-23", close: "252.60000000" },
+      { date: "2025-10-24", close: "60.31290000" },
+      { date: "2025-10-27", close: "257.80000000" },
+    ])
+    expect(report.written).toBe(3)
+    expect(report.reverted).toEqual([{ date: "2025-10-24", prevClose: 252.6, close: 60.3129, nextClose: 257.8 }])
+    expect(await closes("ETFSP500.WA")).toEqual([
+      ["2025-10-22", 253.3],
+      ["2025-10-23", 252.6],
+      ["2025-10-27", 257.8],
+    ])
+  })
+
+  it("removes an already-stored bar once the next bar shows it reverted", async () => {
+    // The bar arrives alone (nothing after it to judge it by) and is stored.
+    await upsertOverflowBars(db, "ETFSP500.WA", [{ date: "2025-11-03", close: "259.00000000" }])
+    await upsertOverflowBars(db, "ETFSP500.WA", [{ date: "2025-11-04", close: "61.20000000" }])
+    expect((await closes("ETFSP500.WA")).map((r) => r[0])).toContain("2025-11-04")
+    const report = await upsertOverflowBars(db, "ETFSP500.WA", [{ date: "2025-11-05", close: "260.10000000" }])
+    expect(report.healed).toEqual(["2025-11-04"])
+    expect(report.written).toBe(1)
+    expect((await closes("ETFSP500.WA")).map((r) => r[0])).not.toContain("2025-11-04")
+  })
+
+  it("stores a real gap that stays", async () => {
+    const report = await upsertOverflowBars(db, "ETFSP500.WA", [
+      { date: "2025-11-06", close: "290.00000000" },
+      { date: "2025-11-07", close: "291.00000000" },
+    ])
+    expect(report.written).toBe(2)
+    expect(report.reverted).toEqual([])
+  })
+})
+
+describe("migration 0013 — removes the three 2025-10-24 wrong-currency bars (#81)", () => {
+  it("deletes a bar that still holds the bad close, keeps a corrected one and the neighbours", async () => {
+    const t = await createTestDb()
+    for (const stmt of LOCAL_PRICE_BARS_SETUP_SQL) await t.db.execute(sql.raw(stmt))
+    await t.db.execute(sql`
+      insert into instruments.price_bars (symbol, date, close, source) values
+        ('ETFSP500.WA', '2025-10-23', 252.6, 'openst'),
+        ('ETFSP500.WA', '2025-10-24', 60.3129, 'openst'),
+        ('ETFSP500.WA', '2025-10-27', 257.8, 'openst'),
+        ('XMBR.DE', '2025-10-24', 53.7774, 'openst'),
+        ('XDEW.MI', '2025-10-24', 90.4, 'openst')`)
+    const file = readFileSync(new URL("../../drizzle/0013_remove_2025_10_24_wrong_currency_bars.sql", import.meta.url), "utf8")
+    for (const stmt of file.split("--> statement-breakpoint")) await t.db.execute(sql.raw(stmt))
+    const left = (
+      (await t.db.execute(sql`select symbol, date from instruments.price_bars order by symbol, date`)) as unknown as {
+        rows: Array<{ symbol: string; date: string }>
+      }
+    ).rows.map((r) => `${r.symbol} ${r.date}`)
+    expect(left).toEqual(["ETFSP500.WA 2025-10-23", "ETFSP500.WA 2025-10-27", "XDEW.MI 2025-10-24"])
+    await t.client.close()
   })
 })

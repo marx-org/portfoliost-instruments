@@ -460,10 +460,74 @@ export function classifyJump(
   return { date: "", prevClose: prev, close, ratio, splitFactor: matchSplitFactor(ratio) }
 }
 
+/**
+ * #81 — a bar that jumps away from the last close and is back at that close on the
+ * next bar. That shape is not a market move for an ETF or a fund; it is a bar quoted
+ * in another currency (2025-10-24: ETFSP500.WA 252,6 → 60,31 → 257,8, XMBR.DE 46,1 →
+ * 53,8 → 46,7, XDEW.MI 90,2 → 105,4 → 90,8; EUR/USD and PLN/EUR). The §63.5 guard
+ * above only refuses 10x, so these passed and valued a portfolio 10 k short for a day.
+ */
+export interface RevertingBar {
+  date: string
+  prevClose: number
+  close: number
+  /** The close of the following bar, which is what shows the jump was not real. */
+  nextClose: number
+}
+
 export interface OverflowWriteReport {
   written: number
   /** Bars refused because they jump from the last stored close (§63.5). */
   rejected: ExtremeJump[]
+  /** Bars refused because they jump away and revert on the next bar (#81). */
+  reverted: RevertingBar[]
+  /** Dates of already-stored bars removed because the new bars showed they reverted (#81). */
+  healed: string[]
+}
+
+/**
+ * How far a bar must move, and how close the next bar must come back, for the move
+ * to count as a reverting excursion. An ETF or fund does not move 12 % and return the
+ * next day (the three 2025-10-24 bars moved 17 %, 17 % and 76 %; a semiconductor ETF
+ * that fell 11,5 % on 2026-11-20 and gave most of it back is a real day and stays);
+ * a single stock can, so it needs 25 %; crypto trades every day and is left alone.
+ */
+export const REVERSION_BACK_WITHIN = 0.04
+const REVERSION_MIN_MOVE: Partial<Record<AssetType, number>> = { etf: 0.12, fund: 0.12, stock: 0.25 }
+
+export function reversionThreshold(assetType: AssetType): number | null {
+  return REVERSION_MIN_MOVE[assetType] ?? null
+}
+
+/**
+ * Whether `cur` is a one-bar excursion from `prev` that `next` has returned from.
+ * `threshold` is the smallest move that counts (see {@link reversionThreshold}).
+ */
+export function isRevertingExcursion(
+  prev: number | null | undefined,
+  cur: number,
+  next: number | null | undefined,
+  threshold: number,
+): boolean {
+  const p = Number(prev)
+  const n = Number(next)
+  if (!(p > 0) || !(n > 0) || !(cur > 0) || !Number.isFinite(p + cur + n)) return false
+  const away = Math.abs(cur / p - 1)
+  const back = Math.abs(n / p - 1)
+  const apart = Math.abs(n / cur - 1)
+  return away > threshold && back < REVERSION_BACK_WITHIN && apart > threshold
+}
+
+function logReversions(symbol: string, report: OverflowWriteReport): void {
+  for (const r of report.reverted) {
+    console.warn(
+      `[price-bars] ${symbol} ${r.date}: close ${r.close} against ${r.prevClose} before and ${r.nextClose} after — ` +
+        `a one-bar excursion, not written (#81)`,
+    )
+  }
+  for (const d of report.healed) {
+    console.warn(`[price-bars] ${symbol} ${d}: stored bar removed, the next bar shows it was a one-bar excursion (#81)`)
+  }
 }
 
 /**
@@ -482,17 +546,38 @@ export async function upsertOverflowBars(
   symbol: string,
   bars: Array<{ date: string; close: string }>,
 ): Promise<OverflowWriteReport> {
-  const lastRows = rowsOf<{ close: string }>(
+  const lastRows = rowsOf<{ date: string; close: string }>(
     await db.execute(sql`
-      select close from instruments.price_bars
+      select date, close from instruments.price_bars
       where symbol = ${symbol}
-      order by date desc limit 1
+      order by date desc limit 2
     `),
   )
   let prevClose = lastRows[0]?.close != null ? Number(lastRows[0].close) : null
   const rejected: ExtremeJump[] = []
+  const reverted: RevertingBar[] = []
+  const healed: string[] = []
+  const threshold = reversionThreshold(normalizeAssetType(await lookupAssetType(db, symbol)))
+
+  // #81 — the newest stored bar had no following bar when it was written, so it could
+  // not be judged. The first new bar is that following bar: if the stored one was a
+  // one-bar excursion it is removed now, and the new bars are measured against the
+  // close before it.
+  if (threshold !== null && lastRows.length === 2 && bars.length > 0) {
+    const [newest, before] = lastRows
+    if (
+      newest.date < bars[0].date &&
+      isRevertingExcursion(Number(before.close), Number(newest.close), Number(bars[0].close), threshold)
+    ) {
+      await db.execute(sql`delete from instruments.price_bars where symbol = ${symbol} and date = ${newest.date}`)
+      healed.push(newest.date)
+      prevClose = Number(before.close)
+    }
+  }
+
   let written = 0
-  for (const b of bars) {
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i]
     const close = Number(b.close)
     const jump = classifyJump(prevClose, close)
     if (jump) {
@@ -504,6 +589,14 @@ export async function upsertOverflowBars(
         continue
       }
     }
+    if (
+      threshold !== null &&
+      i + 1 < bars.length &&
+      isRevertingExcursion(prevClose, close, Number(bars[i + 1].close), threshold)
+    ) {
+      reverted.push({ date: b.date, prevClose: prevClose as number, close, nextClose: Number(bars[i + 1].close) })
+      continue
+    }
     await db
       .insert(priceBars)
       .values({ symbol, date: b.date, close: b.close, source: "openst" })
@@ -514,7 +607,7 @@ export async function upsertOverflowBars(
     prevClose = close
     written++
   }
-  return { written, rejected }
+  return { written, rejected, reverted, healed }
 }
 
 /** Earliest overflow write date for a symbol (NULL if none yet). */
@@ -804,6 +897,7 @@ export async function getPriceBarSeries(
               `${r.splitFactor ? ` (looks like a ${r.splitFactor}x split — not written)` : " — refused, §63.5"}`,
           )
         }
+        logReversions(symbol, report)
         // `now` (not now()) so the breaker is measured against the same clock the
         // caller passed in — otherwise it is untestable and, in a replayed window,
         // nonsense.
@@ -953,6 +1047,7 @@ export function backgroundUpsertBars(
   if (bars.length === 0) return
   void upsertOverflowBars(db, symbol, bars)
     .then((report) => {
+      logReversions(symbol, report)
       for (const r of report.rejected) {
         console.warn(
           `[price-bars] ${symbol} ${r.date}: close ${r.close} is ${r.ratio.toFixed(2)}x the last stored close ${r.prevClose}` +
