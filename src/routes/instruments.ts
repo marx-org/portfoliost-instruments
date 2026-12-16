@@ -14,6 +14,7 @@ import { fetchQuoteByAssetClass } from "../services/quote-dispatch.js"
 import { getNewsForTicker, getRecentNews, getNewsStats } from "../services/news.js"
 import { loadMetricsThrough, loadStatementsThrough, type StoredRow } from "../services/fundamentals.js"
 import { loadDividendsThrough } from "../services/dividends-store.js"
+import { deriveDividendMetrics, DERIVED_METRIC_KEYS } from "../services/derived-metrics.js"
 import {
   isSavingsBond,
   providerSymbol,
@@ -696,9 +697,34 @@ export function createInstrumentsRoutes() {
       try {
         // #51 — the metrics snapshot is stored too, on a 1-day window: the ratios
         // are price-derived, so they are wrong within a trading day. An absent
-        // snapshot keeps answering 404, which is what the upstream 404 became.
+        // snapshot keeps answering 404, which is what the upstream 404 became —
+        // unless #83 can derive the dividend fields from the persisted stores.
         const metrics = await loadMetricsThrough(getDb(), symbol, () => fetchMetrics(symbol))
         if (metrics === null) {
+          // #83 — the provider tier 404s for symbols none of its providers cover
+          // (GPW funds/ETFs), and answering 404 hides the SPA's ENTIRE Key
+          // Statistics card. Before it does, derive Div Yield + DPS from the
+          // stored dividends + price bars. A provider row always wins — this
+          // runs only on a miss — nothing is written to the metrics store (the
+          // peers/compare sweep must never see synthetic rows), and the
+          // consensus leg is skipped: a derived row has no projections.
+          const derived = await deriveDividendMetrics(getDb(), symbol)
+          if (derived.ok) {
+            const m = derived.metrics
+            console.info(
+              `[metrics] ${symbol}: derived dividend stats from stored data — dps ${m.dividendPerShare} ${m.currency}, ` +
+                `yield ${m.dividendYield}%, ${m.rowCount} row(s), price ${m.priceDate}`,
+            )
+            // `derived` is a reserved key inside the loose `metrics.metric`
+            // record: provenance without a contract change (#83).
+            const synthetic: Row = {
+              dividend_per_share: m.dividendPerShare,
+              dividend_yield: m.dividendYield,
+              derived: [...DERIVED_METRIC_KEYS],
+            }
+            return c.json(toInstrumentMetrics(symbol, synthetic))
+          }
+          console.info(`[metrics] ${symbol}: no provider metrics; derivation refused (${derived.reason})`)
           return c.json({ error: "NotFound", message: `No metrics for ${symbol}` }, 404)
         }
         let consensus: OpenstConsensus | undefined

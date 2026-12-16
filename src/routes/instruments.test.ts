@@ -862,6 +862,9 @@ describe("GET /api/instruments/:symbol/metrics", () => {
 
   it("keeps answering 404 for a symbol with no metrics, and backs off", async () => {
     mocked.fetchMetrics.mockRejectedValue(new cachest.UpstreamError("x", 404))
+    // #83 — the 404 path now tries the derived-dividend fallback first; a
+    // symbol with no dividend history still answers the same 404.
+    mocked.fetchDividendHistory.mockResolvedValue([])
 
     const first = await req("/api/instruments/AIPOWR.AS/metrics")
     expect(first.status).toBe(404)
@@ -892,6 +895,99 @@ describe("GET /api/instruments/:symbol/metrics", () => {
     const degraded = await req("/api/instruments/AAPL/metrics")
     expect(degraded.status).toBe(200)
     expect((await degraded.json()).priceTarget).toBeUndefined()
+  })
+})
+
+// #83 — when the provider tier 404s on metrics (GPW funds/ETFs none of its
+// providers cover), the route derives Div Yield + DPS from the persisted
+// dividends + price stores instead of hiding the whole Key Statistics card.
+describe("GET /api/instruments/:symbol/metrics — derived dividend fallback (#83)", () => {
+  const storeDb = useStoreDb()
+
+  beforeEach(() => {
+    // Pin the clock so the 365-day TTM window sees the fixed fixture dates
+    // whenever the suite runs (the fx.test.ts pattern — Date only).
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-16T12:00:00Z"))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** The verified ETFBDIVPL.WA fixture: 3 paid PLN rows, a 286.60 close. */
+  const GPW_DIVIDENDS = [
+    { date: "2026-05-06", amount: "0.5700", currency: "PLN" },
+    { date: "2026-08-03", amount: "2.8400", currency: "PLN" },
+    { date: "2026-11-03", amount: "3.2000", currency: "PLN" },
+  ]
+
+  beforeEach(async () => {
+    const db = storeDb()!
+    const { sql } = await import("drizzle-orm")
+    const { LOCAL_PRICE_BARS_SETUP_SQL } = await import("../db/price-bars.js")
+    // PGlite cannot load postgres_fdw, so build the local stooq stand-in
+    // tables + the price_bars_all view (prod uses foreign tables).
+    for (const stmt of LOCAL_PRICE_BARS_SETUP_SQL) {
+      await db.execute(sql.raw(stmt))
+    }
+    await db.execute(sql.raw(
+      `INSERT INTO instruments.exchange_reference (exchange_code, canonical_name, yahoo_suffix) VALUES ('WSE', 'Warsaw Stock Exchange', 'WA')`,
+    ))
+    await db.execute(sql.raw(
+      `INSERT INTO instruments.ticker_reference (listing_key, ticker, exchange, name, asset_type, country_code) VALUES ('WSE::ETFBDIVPL', 'ETFBDIVPL', 'WSE', 'Beta ETF Dywidenda Plus', 'ETF', 'PL')`,
+    ))
+    await db.execute(sql.raw(
+      `INSERT INTO instruments.price_bars (symbol, date, close, source) VALUES ('ETFBDIVPL.WA', '2026-12-15', 286.60000000, 'openst')`,
+    ))
+  })
+
+  it("answers 200 with derived DPS + yield and the marker when provider metrics 404", async () => {
+    mocked.fetchMetrics.mockRejectedValue(new cachest.UpstreamError("m", 404))
+    mocked.fetchDividendHistory.mockResolvedValue(GPW_DIVIDENDS)
+    mocked.fetchProjections.mockRejectedValue(new Error("no consensus"))
+
+    const res = await req("/api/instruments/ETFBDIVPL.WA/metrics")
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.trailingValuation.dividendPerShare).toBe(6.61)
+    // Percent points — the provider dividend_yield unit formatPercent renders.
+    expect(body.trailingValuation.dividendYield).toBeCloseTo(2.30635, 4)
+    // The rest of the card stays empty: a fund has no statements (same
+    // undefined-means-dash shape a provider row has for absent fields).
+    expect(body.trailingValuation.peRatio).toBeUndefined()
+    expect(body.margins.grossMargin).toBeUndefined()
+    expect(body.capitalEfficiency.returnOnEquity).toBeUndefined()
+    // Provenance: a reserved key inside the loose metrics.metric record.
+    expect(body.metrics.metric.derived).toEqual(["dividendYield", "dividendPerShare"])
+    expect(body.metrics.metric.dividend_per_share).toBe(6.61)
+    expect(body.metrics.metric.dividend_yield).toBeCloseTo(2.30635, 4)
+    // A derived row skips the consensus leg — no projections for it.
+    expect(body.priceTarget).toBeUndefined()
+    expect(mocked.fetchProjections).not.toHaveBeenCalled()
+  })
+
+  it("prefers a provider metrics row and never derives", async () => {
+    mocked.fetchMetrics.mockResolvedValue({ pe_ratio: 35.5, dividend_yield: 0.44 })
+    mocked.fetchProjections.mockRejectedValue(new Error("no consensus"))
+    mocked.fetchDividendHistory.mockResolvedValue(GPW_DIVIDENDS)
+
+    const res = await req("/api/instruments/ETFBDIVPL.WA/metrics")
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.trailingValuation.peRatio).toBe(35.5)
+    expect(body.trailingValuation.dividendYield).toBe(0.44)
+    expect(body.metrics.metric.derived).toBeUndefined()
+    expect(mocked.fetchDividendHistory).not.toHaveBeenCalled()
+  })
+
+  it("still 404s when neither provider metrics nor dividend history exist", async () => {
+    mocked.fetchMetrics.mockRejectedValue(new cachest.UpstreamError("m", 404))
+    mocked.fetchDividendHistory.mockResolvedValue([])
+
+    const res = await req("/api/instruments/NOHIST.WA/metrics")
+    expect(res.status).toBe(404)
+    expect((await res.json()).error).toBe("NotFound")
   })
 })
 
