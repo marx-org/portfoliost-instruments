@@ -482,9 +482,15 @@ describe("matchSplitFactor (H9)", () => {
   it("returns null for a continuous price (ratio near 1)", () => {
     expect(matchSplitFactor(1.02)).toBeNull()
   })
+  it("uses the wider boundary margin when one is given (#85)", () => {
+    // 0.48 is a 2:1 split with 4% price drift: outside the 3% default (the
+    // §63.5 write guard keeps its tight margin), inside the 5% boundary margin.
+    expect(matchSplitFactor(0.48)).toBeNull()
+    expect(matchSplitFactor(0.48, 0.05)).toBeCloseTo(0.5, 4)
+  })
 })
 
-describe("checkSplitBoundary — ambiguous ratio (H9)", () => {
+describe("checkSplitBoundary — only clean, adjacent splits are signals (#85)", () => {
   let db: DB
   let client: Awaited<ReturnType<typeof createTestDb>>["client"]
 
@@ -498,8 +504,10 @@ describe("checkSplitBoundary — ambiguous ratio (H9)", () => {
   })
   afterAll(async () => { await client.close() })
 
-  it("records a candidate with suggested_factor=NULL for an ambiguous ratio", async () => {
-    // ratio = 55 / 100 = 0.55 — outside 0.85–1.15, doesn't match a clean split factor
+  it("does not record a candidate for an ambiguous ratio", async () => {
+    // ratio = 55 / 100 = 0.55 — no clean split factor within the margin.
+    // Before #85 this was staged with suggested_factor=NULL ("niejednoznaczne")
+    // and flooded the review queue; ambiguous ratios are not signals at all.
     await db.execute(sql.raw(`
       INSERT INTO instruments.stooq_daily_us (ticker, period, date, close)
       VALUES ('AMB.US', 'd', '2026-01-10', 100.00000000);
@@ -510,13 +518,10 @@ describe("checkSplitBoundary — ambiguous ratio (H9)", () => {
     `))
     await checkSplitBoundary(db, "AMB", "AMB.US")
     const rows = await db.execute(sql`
-      SELECT suggested_factor, suggested_ratio
-      FROM instruments.split_candidates WHERE symbol = 'AMB'
+      SELECT count(*)::int AS n FROM instruments.split_candidates WHERE symbol = 'AMB'
     `)
-    const r = (rows.rows ?? rows) as Array<{ suggested_factor: string | null; suggested_ratio: string }>
-    expect(r).toHaveLength(1)
-    expect(r[0].suggested_factor).toBeNull()
-    expect(Number(r[0].suggested_ratio)).toBeCloseTo(0.55, 3)
+    const r = (rows.rows ?? rows) as Array<{ n: number }>
+    expect(r[0].n).toBe(0)
   })
 
   it("does not record a candidate when ratio is within 0.85–1.15", async () => {
@@ -534,6 +539,47 @@ describe("checkSplitBoundary — ambiguous ratio (H9)", () => {
     `)
     const r = (rows.rows ?? rows) as Array<{ n: number }>
     expect(r[0].n).toBe(0)
+  })
+
+  it("does not record when the compared bars are not adjacent", async () => {
+    // The overflow series can start decades before the stooq import ends
+    // (prod: first overflow 1988 vs last stooq 2026). A ratio across that gap
+    // is noise even when it matches a factor — 10/100 = 0.1 "matches" 1:10,
+    // but nothing split between 1998 and 2026 (the CAST.ST false positive).
+    await db.execute(sql.raw(`
+      INSERT INTO instruments.stooq_daily_us (ticker, period, date, close)
+      VALUES ('FAR.US', 'd', '2026-09-01', 100.00000000);
+    `))
+    await db.execute(sql.raw(`
+      INSERT INTO instruments.price_bars (symbol, date, close, source)
+      VALUES ('FAR', '1998-01-02', 10.00000000, 'openst');
+    `))
+    await checkSplitBoundary(db, "FAR", "FAR.US")
+    const rows = await db.execute(sql`
+      SELECT count(*)::int AS n FROM instruments.split_candidates WHERE symbol = 'FAR'
+    `)
+    const r = (rows.rows ?? rows) as Array<{ n: number }>
+    expect(r[0].n).toBe(0)
+  })
+
+  it("records a candidate inside the drift margin (0.48 ≈ 2:1 with 4% drift)", async () => {
+    // The last stooq bar can be days old; a 2:1 split with a few percent of
+    // price drift between the bars must still be detected (#85 margin).
+    await db.execute(sql.raw(`
+      INSERT INTO instruments.stooq_daily_us (ticker, period, date, close)
+      VALUES ('MARG.US', 'd', '2026-01-10', 100.00000000);
+    `))
+    await db.execute(sql.raw(`
+      INSERT INTO instruments.price_bars (symbol, date, close, source)
+      VALUES ('MARG', '2026-01-12', 48.00000000, 'openst');
+    `))
+    await checkSplitBoundary(db, "MARG", "MARG.US")
+    const rows = await db.execute(sql`
+      SELECT suggested_factor FROM instruments.split_candidates WHERE symbol = 'MARG'
+    `)
+    const r = (rows.rows ?? rows) as Array<{ suggested_factor: string }>
+    expect(r).toHaveLength(1)
+    expect(Number(r[0].suggested_factor)).toBeCloseTo(0.5, 4)
   })
 })
 
