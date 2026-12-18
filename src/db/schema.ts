@@ -164,9 +164,11 @@ export const priceBarMetadata = instrumentsSchema.table("price_bar_metadata", {
 })
 
 /**
- * Detected split discontinuities at the stooq/overflow boundary awaiting
- * admin review (price-data-architecture H2/H10). `suggested_factor` is NULL
- * when the ratio is ambiguous (extreme move, not a clean split).
+ * Detected split discontinuities awaiting admin review (price-data-architecture
+ * H2/H10). Two sources feed it: provider-confirmed events from `split-sync`
+ * (provider_* columns set), and the stooq/overflow boundary check, which since
+ * #85 records only a clean split-factor match at time-adjacent boundary bars —
+ * so `suggested_factor` is always set on a boundary candidate.
  */
 export const splitCandidates = instrumentsSchema.table(
   "split_candidates",

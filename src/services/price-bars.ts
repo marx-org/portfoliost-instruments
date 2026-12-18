@@ -620,12 +620,30 @@ export async function minOverflowDate(db: DB, symbol: string): Promise<string | 
 }
 
 const SPLIT_FACTORS = [1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 7, 1 / 10, 1 / 20, 2, 3, 4, 5, 7, 10, 20]
+/** Margin around a known factor for the §63.5 write guard (`classifyJump`). */
 const SPLIT_TOLERANCE = 0.03
+/**
+ * Margin around a known factor for the boundary check (#85). A real split is
+ * exact; the margin only absorbs the price drift that can accumulate between
+ * the two compared bars — a few percent, enough for a volatile name across
+ * the boundary gap, narrow enough that a random move rarely lands inside a
+ * factor band.
+ */
+const SPLIT_BOUNDARY_TOLERANCE = 0.05
+/**
+ * How close the first overflow bar must sit to the last stooq bar for the
+ * boundary check to mean anything (#85). Overflow can carry the provider's
+ * full history back to the 1980s while the stooq import ends wherever it
+ * stopped; comparing those two closes spans a time gap, not a boundary, and
+ * the resulting "ratio" is noise — a 1988-vs-2026 price ratio once matched
+ * 10:1 (CAST.ST) without anything having split.
+ */
+const SPLIT_BOUNDARY_MAX_GAP_DAYS = 7
 
-/** Map a boundary ratio to its known split factor, else null. */
-export function matchSplitFactor(ratio: number): number | null {
+/** Map a ratio to its known split factor, else null. */
+export function matchSplitFactor(ratio: number, tolerance = SPLIT_TOLERANCE): number | null {
   for (const f of SPLIT_FACTORS) {
-    if (Math.abs(ratio - f) / f <= SPLIT_TOLERANCE) return f
+    if (Math.abs(ratio - f) / f <= tolerance) return f
   }
   return null
 }
@@ -634,6 +652,14 @@ export function matchSplitFactor(ratio: number): number | null {
  * Detect a split discontinuity at the stooq/overflow boundary. Runs on the
  * first overflow write for a symbol; overflow already present means the
  * boundary is established and no re-check is needed.
+ *
+ * #85 — only a clean split signal is recorded. The two compared bars must be
+ * time-adjacent (the series actually meet within SPLIT_BOUNDARY_MAX_GAP_DAYS)
+ * and their close ratio must match a known split factor within
+ * SPLIT_BOUNDARY_TOLERANCE. The smallest factor is 2, so only a move of about
+ * 50% or more — a 1:2 / 2:1 split or larger — is signalled. Ambiguous ratios
+ * (no clean factor match) and non-adjacent bars are not candidates and are
+ * never recorded.
  */
 export async function checkSplitBoundary(
   db: DB,
@@ -660,10 +686,16 @@ export async function checkSplitBoundary(
   const firstOverflowClose = firstOverflowRows[0]?.close
   const firstOverflowDate = firstOverflowRows[0]?.date
   if (lastStooqClose == null || firstOverflowClose == null) return
-  const ratio = Number(firstOverflowClose) / Number(lastStooqClose)
-  if (ratio >= 0.85 && ratio <= 1.15) return
+  if (lastStooqDate == null || firstOverflowDate == null) return
+  // The boundary only exists when the series meet: the first overflow bar
+  // within a week after the last stooq bar. Anything else compares prices
+  // across a time gap, which is not a split discontinuity (#85).
+  const gapDays = (Date.parse(firstOverflowDate) - Date.parse(lastStooqDate)) / 86_400_000
+  if (!Number.isFinite(gapDays) || gapDays <= 0 || gapDays > SPLIT_BOUNDARY_MAX_GAP_DAYS) return
 
-  const factor = matchSplitFactor(ratio)
+  const ratio = Number(firstOverflowClose) / Number(lastStooqClose)
+  const factor = matchSplitFactor(ratio, SPLIT_BOUNDARY_TOLERANCE)
+  if (factor === null) return
   await db
     .insert(splitCandidates)
     .values({
@@ -674,7 +706,7 @@ export async function checkSplitBoundary(
       firstOverflowDate,
       firstOverflowClose,
       ratio: ratio.toFixed(6),
-      suggestedFactor: factor !== null ? factor.toFixed(6) : null,
+      suggestedFactor: factor.toFixed(6),
       suggestedRatio: ratio.toFixed(6),
     })
     .onConflictDoNothing()

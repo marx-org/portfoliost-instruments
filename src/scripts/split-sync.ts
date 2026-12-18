@@ -32,26 +32,25 @@ async function fetchSplits(symbol: string): Promise<SplitResponse> {
   return body
 }
 
-async function recordCandidate(symbol: string, response: SplitResponse, event?: ProviderEvent) {
+async function recordCandidate(symbol: string, response: SplitResponse, event: ProviderEvent) {
   const now = new Date().toISOString().slice(0, 10)
-  const effectiveDate = event?.effectiveDate ?? null
-  const status = event ? "pending" : "pending"
   const evidence = JSON.stringify({
     source: "split-sync",
     providerResponse: response,
     observedAt: new Date().toISOString(),
   })
-  const conflictTarget = event
-    ? sql`(symbol, effective_date) WHERE effective_date IS NOT NULL`
-    : sql`(symbol, detected_at) WHERE effective_date IS NULL`
+  // Confirmed events always carry an effective date, so the partial unique
+  // index on (symbol, effective_date) is the conflict target. Event-less rows
+  // are no longer staged (#85), which is why the detected_at target is gone.
+  const conflictTarget = sql`(symbol, effective_date) WHERE effective_date IS NOT NULL`
   const rows = await sql`
     INSERT INTO instruments.split_candidates (
       symbol, detected_at, effective_date, provider, provider_numerator,
       provider_denominator, provider_factor, provider_status, evidence, status
     ) VALUES (
-      ${symbol}, ${now}, ${effectiveDate}, ${response.provider},
-      ${event?.numerator ?? null}, ${event?.denominator ?? null},
-      ${event?.factor ?? null}, ${response.status}, ${evidence}::jsonb, ${status}
+      ${symbol}, ${now}, ${event.effectiveDate}, ${response.provider},
+      ${event.numerator}, ${event.denominator},
+      ${event.factor}, ${response.status}, ${evidence}::jsonb, 'pending'
     )
     ON CONFLICT ${conflictTarget}
     DO UPDATE SET
@@ -99,7 +98,7 @@ export async function runSplitSync() {
        AND symbol IS NOT NULL
      ORDER BY symbol
   `
-  const summary = { symbols: positions.length, confirmed: 0, applied: 0, manual: 0, failed: 0 }
+  const summary = { symbols: positions.length, confirmed: 0, applied: 0, noSignal: 0, failed: 0 }
   for (const row of positions) {
     const symbol = String(row.symbol).toUpperCase()
     try {
@@ -111,8 +110,14 @@ export async function runSplitSync() {
           if (await applyConfirmed(symbol, event, status) === "applied") summary.applied++
         }
       } else {
-        await recordCandidate(symbol, response)
-        summary.manual++
+        // #85 — a response without a confirmed event carries no split signal:
+        // `unavailable`/`unsupported`/`malformed`/`stale` mean the provider
+        // could not answer, `confirmed_empty` means it answered "no splits".
+        // Staging these as pending candidates is what flooded the review
+        // queue (11k rows by 2026-12-18, every one of them a non-signal).
+        // Log and count them; they are never recorded.
+        summary.noSignal++
+        console.warn(`[split-sync] ${symbol}: ${response.status} — no split signal, nothing recorded`)
       }
     } catch (error) {
       summary.failed++
